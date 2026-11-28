@@ -2,7 +2,7 @@
 export { DecisioningModule } from './decisioning.module';
 export { DecisionsService } from './decisions.service';
 export { OUTCOMES, type DecisionRecord, type Outcome } from './decision.entity';
-export { CHECK_CATEGORIES, RULE_IDS, TRIGGER_CODES } from './evaluate';
+export { borrowerReasons, CHECK_CATEGORIES, RULE_IDS, TRIGGER_CODES } from './evaluate';
 export type {
   CheckCategory,
   Checks,
