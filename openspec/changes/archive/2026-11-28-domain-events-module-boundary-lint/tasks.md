@@ -22,6 +22,8 @@
 - [x] 2.5 Add the e2e test `Import of another module's index passes lint`. Verify: it passes.
 - [x] 2.6 Add the e2e test `Shared code importing a module fails lint`. Verify: it passes.
 
+- [x] 2.7 After code review: `turbo.json` lists `eslint.config.mjs` as a global dependency so lint is not replayed from cache; relative imports ending in `.js` are banned (they do not resolve, so boundaries cannot see them); the bus lifts Node's 10-listener warning; the lint test helper fails with ESLint's stderr when ESLint crashes. Verify: `pnpm lint` rejects `'../common/money.js'` and the e2e suite passes.
+
 ## 3. Docs
 
 - [x] 3.1 Amend the Consequences of ADR-0001: `eslint-plugin-boundaries` enforces R2 on `apps/api/src`, `src/common` is shared code any module may import, and modules hand off work through `common/events.ts`. Verify: `pnpm format:check` passes.
