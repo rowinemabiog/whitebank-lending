@@ -11,6 +11,11 @@ export const money = (value: string): Decimal => new Decimal(value);
 /** Exactly 2 decimals, rounded half up: the JSON form of an amount. */
 export const formatMoney = (value: Decimal): string => value.toFixed(2);
 
+export const formatAmount = (d: Decimal): string => {
+  const [whole, cents] = d.toFixed(2).split('.');
+  return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${cents}`;
+};
+
 /** At least 2 decimals, keeping any further stored precision: the JSON form of a rate. */
 export const formatRateKeepingPrecision = (d: Decimal) => d.toFixed(Math.max(2, d.decimalPlaces()));
 

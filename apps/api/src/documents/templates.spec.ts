@@ -1,11 +1,5 @@
-import { money } from '../common/money';
-import {
-  formatAmount,
-  formatPercent,
-  render,
-  renderLoanDocuments,
-  SIMULATED_BANNER,
-} from './templates';
+import { formatAmount, money } from '../common/money';
+import { formatPercent, render, renderLoanDocuments, SIMULATED_BANNER } from './templates';
 
 const line = (period: number, balance: string) => ({
   period,

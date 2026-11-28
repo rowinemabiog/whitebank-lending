@@ -957,6 +957,192 @@
         ]
       }
     },
+    "/v1/bookings/ready": {
+      "get": {
+        "operationId": "BookingsController_ready_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Cases in stage booking, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReadyCaseDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or signed-out token"
+          },
+          "403": {
+            "description": "The signed-in user holds no role this route allows"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "bookings"
+        ]
+      }
+    },
+    "/v1/bookings/pending": {
+      "get": {
+        "operationId": "BookingsController_pending_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Submitted, waiting for the checker",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PendingBookingDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or signed-out token"
+          },
+          "403": {
+            "description": "The signed-in user holds no role this route allows"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "bookings"
+        ]
+      }
+    },
+    "/v1/bookings/{applicationId}/checklist": {
+      "get": {
+        "operationId": "BookingsController_checklist_v1",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChecklistDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or signed-out token"
+          },
+          "403": {
+            "description": "The signed-in user holds no role this route allows"
+          },
+          "404": {
+            "description": "The tenant has no application with this id"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "bookings"
+        ]
+      }
+    },
+    "/v1/bookings/{applicationId}": {
+      "post": {
+        "operationId": "BookingsController_submit_v1",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "1–64 of [A-Za-z0-9_-]",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Already submitted with this key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Submitted for the checker",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Idempotency-Key missing or malformed"
+          },
+          "401": {
+            "description": "Missing, invalid, expired or signed-out token"
+          },
+          "403": {
+            "description": "The signed-in user holds no role this route allows"
+          },
+          "404": {
+            "description": "The tenant has no application with this id"
+          },
+          "409": {
+            "description": "Already submitted with another key"
+          },
+          "422": {
+            "description": "Checklist not passed; errors lists the items"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "bookings"
+        ]
+      }
+    },
     "/v1/compliance/aml-escalations": {
       "get": {
         "operationId": "AmlEscalationsController_list_v1",
@@ -2732,6 +2918,169 @@
         "required": [
           "documents",
           "certificate"
+        ]
+      },
+      "ReadyCaseDto": {
+        "type": "object",
+        "properties": {
+          "applicationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string",
+            "example": "Synthetic Applicant Eleven"
+          },
+          "productName": {
+            "type": "string",
+            "example": "Personal loan"
+          },
+          "amount": {
+            "type": "string",
+            "example": "150000.00"
+          },
+          "tenorMonths": {
+            "type": "number",
+            "example": 24
+          }
+        },
+        "required": [
+          "applicationId",
+          "displayName",
+          "productName",
+          "amount",
+          "tenorMonths"
+        ]
+      },
+      "PendingBookingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "applicationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "makerName": {
+            "type": "string",
+            "example": "Marco Bautista"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "example": "bk-6f1c…"
+          },
+          "submittedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string",
+            "example": "Synthetic Applicant Eleven"
+          },
+          "amount": {
+            "type": "string",
+            "example": "150000.00"
+          }
+        },
+        "required": [
+          "id",
+          "applicationId",
+          "makerName",
+          "idempotencyKey",
+          "submittedAt",
+          "displayName",
+          "amount"
+        ]
+      },
+      "ChecklistItemDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "example": "Documents signed"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "detail": {
+            "type": "string",
+            "example": "Agreement, disclosure, promissory note"
+          }
+        },
+        "required": [
+          "label",
+          "passed",
+          "detail"
+        ]
+      },
+      "BookingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "applicationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "makerName": {
+            "type": "string",
+            "example": "Marco Bautista"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "example": "bk-6f1c…"
+          },
+          "submittedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "applicationId",
+          "makerName",
+          "idempotencyKey",
+          "submittedAt"
+        ]
+      },
+      "ChecklistDto": {
+        "type": "object",
+        "properties": {
+          "applicationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ready": {
+            "type": "boolean",
+            "description": "True when every item passed"
+          },
+          "items": {
+            "description": "Approvals complete, Documents signed, KYC passed, Disbursement account present, in that order",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChecklistItemDto"
+            }
+          },
+          "booking": {
+            "nullable": true,
+            "description": "Null until submitted",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "applicationId",
+          "ready",
+          "items",
+          "booking"
         ]
       },
       "AmlMatchDto": {

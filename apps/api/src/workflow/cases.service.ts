@@ -1,5 +1,5 @@
 import { BeforeApplicationShutdown, Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { DataSource, In, Not } from 'typeorm';
+import { DataSource, In, Not, type FindOptionsWhere } from 'typeorm';
 import { EventBus, type DomainEvent, type EventName } from '../common/events';
 import { ProductsService } from '../products';
 import { Case, CaseActivity, CLOSED_STAGES, type CaseChannel, type CaseStage } from './case.entity';
@@ -150,13 +150,24 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
     return c?.stage ?? null;
   }
 
-  async list(tenantId: string, status: CaseStatus): Promise<CaseView[]> {
+  list(tenantId: string, status: CaseStatus): Promise<CaseView[]> {
     const stage =
       status === 'open'
         ? Not(In(CLOSED_STAGES))
         : status === 'closed'
           ? In(CLOSED_STAGES)
           : undefined;
+    return this.views(tenantId, stage);
+  }
+
+  inStage(tenantId: string, stage: CaseStage): Promise<CaseView[]> {
+    return this.views(tenantId, stage);
+  }
+
+  private async views(
+    tenantId: string,
+    stage: FindOptionsWhere<Case>['stage'],
+  ): Promise<CaseView[]> {
     const [rows, name] = await Promise.all([
       this.db
         .getRepository(Case)

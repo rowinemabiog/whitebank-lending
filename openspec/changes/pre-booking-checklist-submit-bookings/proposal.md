@@ -28,10 +28,10 @@ None. `workflow-case-tracking` already moves the case to `pending_checker` on `B
 ## Impact
 
 - **Nest modules:**
-  - new `booking` (`apps/api/src/booking/`), imported by `app.module.ts`. It uses, each through its `index.ts`: `intake` (`IntakeService.get`: customer reference, disbursement account), `self-service` (`OffersService.get`: acceptance and terms), `documents` (`DocumentsService.listForApplication`: certificate and verified flags), `decisioning` (`DecisionsService.findByApplication`: KYC outcome), `workflow` (`CasesService.inStage`, `CasesService.stageOf`) and `platform` (`@Roles`, `@CurrentStaff`);
+  - new `booking` (`apps/api/src/booking/`), imported by `app.module.ts`. It uses, each through its `index.ts`: `intake` (`IntakeService.get`: customer reference, disbursement account), `self-service` (`OffersService.get`: acceptance and terms), `documents` (`DocumentsService.listForApplication`: certificate and verified flags), `decisioning` (`DecisionsService.findByApplication`: KYC outcome), `workflow` (`CasesService.inStage`) and `platform` (`@Roles`, `@CurrentStaff`);
   - `workflow`: new exported method `inStage`; no behavior change;
   - `platform`: `StaffPrincipal.displayName`, filled by the `AuthGuard` from the staff user it already loads.
-- **Shared code:** none. `BookingSubmitted { applicationId, bookingId }` already exists in `common/events.ts` and keeps its payload.
+- **Shared code:** `formatAmount` moves from `documents/templates.ts` to `common/money.ts` (design decision 15). `BookingSubmitted { applicationId, bookingId }` already exists in `common/events.ts` and keeps its payload.
 - **Database:** new table `bookings` with `tenant_id` and `UNIQUE (tenant_id, application_id)`, in one migration.
 - **API contract:** four new routes in `openapi.json`.
 - **Staff app:** new `app/(shell)/booking/page.tsx` and `loading.tsx`. `playwright.config.ts` gives the test API server the dev channel client from `apps/api/.env.example`, so the staff submit test can create its own signed case in CI.
@@ -41,7 +41,7 @@ None. `workflow-case-tracking` already moves the case to `pending_checker` on `B
 
 - Straight-through booking (no staff touch where the tenant allows it): a future tenant setting. Wave 1 is maker-checker only.
 - The checker's approval, core loan creation and disbursement (`LND-BKG-002` to `LND-BKG-004`): #23.
-- Collateral checklist items (LTV, lien, insurance), booking exceptions (`LND-BKG-005`).
+- Collateral checklist items (LTV, lien, insurance) and other conditions precedent of `LND-BKG-001` (no module records them yet), booking exceptions (`LND-BKG-005`).
 - A live core check of the disbursement account: core booking in #23 validates it.
 - The prototype's KPI tiles (bank-wide booked today, median approval to cash) and the SLA column.
 - New case activity entries: workflow already records the `BookingSubmitted` transition.
