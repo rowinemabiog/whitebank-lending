@@ -7,6 +7,7 @@ import { EventsModule } from './common/events';
 import { ComplianceModule } from './compliance';
 import { DecisioningModule } from './decisioning';
 import { dataSourceOptions } from './db/data-source';
+import { DocumentsModule } from './documents';
 import { HealthController } from './health.controller';
 import { IntakeModule } from './intake';
 import { IntegrationHubModule } from './integration-hub';
@@ -29,6 +30,7 @@ import { WorkflowModule } from './workflow';
     WorkflowModule,
     DecisioningModule,
     SelfServiceModule,
+    DocumentsModule,
     ComplianceModule,
   ],
   controllers: [HealthController],

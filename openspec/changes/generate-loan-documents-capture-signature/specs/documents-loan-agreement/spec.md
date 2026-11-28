@@ -19,13 +19,13 @@ On `OfferAccepted`, the system SHALL generate, once per application, three HTML 
 
 ### Requirement: Generated documents are labelled with their provider mode (LND-IH-008)
 
-Each document SHALL carry the provider mode of the core quote it was built from, and its content SHALL begin with `SIMULATED: not a legal document` when that mode is not `live`.
+Each document SHALL carry the provider mode of the core quote it was built from, and the first text its content shows SHALL be `SIMULATED: not a legal document` when that mode is not `live`.
 
 #### Scenario: Simulated documents carry the simulated label
 
 - **GIVEN** every provider runs in simulated mode, and the F1 offer was accepted
 - **WHEN** a staff user with role `officer` lists the case's documents
-- **THEN** each document has provider mode `simulated`, and each content begins with `SIMULATED: not a legal document`
+- **THEN** each document has provider mode `simulated`, and the first text each content shows is `SIMULATED: not a legal document`
 
 ### Requirement: Disclosure statement from the accepted terms (LND-CMP-002)
 
@@ -97,7 +97,7 @@ When the offer is accepted but no documents exist, signing SHALL generate them f
 
 - **GIVEN** the F1 offer is accepted but its documents were never generated
 - **WHEN** the borrower signs
-- **THEN** the response is 201, and the case has three signed documents
+- **THEN** the response is 201, the case has three signed documents, and the case moves to `booking`
 
 #### Scenario: E-signature outage returns 503 and signs nothing
 
@@ -139,7 +139,7 @@ When the offer is accepted but no documents exist, signing SHALL generate them f
 
 ### Requirement: Documents card on the case page (LND-DOC-006)
 
-The staff `case` page SHALL show a Documents card listing each document's name, a status (`Sent for signature` before signing; `Signed`, or `Acknowledged` for the disclosure statement, after), its provider mode label, the first 12 characters of its SHA-256 marked verified or `Hash mismatch`, and, once signed, the signing time and envelope id. A case without documents SHALL show `No documents yet.`
+The staff `case` page SHALL show a Documents card listing each document's name, a status (`Generated` before an envelope is open, `Sent for signature` once it is; `Signed`, or `Acknowledged` for the disclosure statement, after), its provider mode label, the first 12 characters of its SHA-256 marked verified or `Hash mismatch`, and, once signed, the signing time and envelope id. A case without documents SHALL show `No documents yet.`
 
 #### Scenario: Case page shows the signed documents labelled simulated
 

@@ -13,5 +13,6 @@ import { OffersService } from './offers.service';
   imports: [IntakeModule, ProductsModule, IntegrationHubModule, WorkflowModule, DecisioningModule],
   controllers: [OffersController, ApplicationStatusController],
   providers: [OffersService, ApplicationStatusService],
+  exports: [OffersService],
 })
 export class SelfServiceModule {}

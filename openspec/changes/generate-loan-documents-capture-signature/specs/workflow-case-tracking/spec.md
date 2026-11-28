@@ -59,3 +59,19 @@ The staff `apps` screen ("All applications") SHALL list the signed-in user's ten
 - **GIVEN** the demo seed has run, and the seeded user `officer` is signed in
 - **WHEN** they open All applications and choose All
 - **THEN** the table shows all six seeded applicants, with `Synthetic Applicant One` showing Personal loan, Mobile app, ₱150,000 and 24 months
+
+### Requirement: Acceptance, signing and booking move the case (LND-WF-001)
+
+For an application with a case in the event's tenant, the system SHALL move the case from `offer` to `documentation` on `OfferAccepted`, from `offer` or `documentation` to `booking` on `AgreementSigned` (a signature also stands for the acceptance when `OfferAccepted` was lost), from `booking` to `pending_checker` on `BookingSubmitted`, and from `pending_checker` to `disbursed` on `LoanBooked`.
+
+#### Scenario: An approved case moves through to Disbursed
+
+- **GIVEN** the API is booted and tenant A has a case in stage `offer`
+- **WHEN** `OfferAccepted`, `AgreementSigned`, `BookingSubmitted` and `LoanBooked` are published in that order for tenant A for that application
+- **THEN** the case's stage is `disbursed`, and the case appears in the closed list
+
+#### Scenario: A signature on a case still in offer moves it to booking
+
+- **GIVEN** the API is booted and tenant A has a case in stage `offer`
+- **WHEN** `AgreementSigned` is published for tenant A for that application, with no `OfferAccepted` before it
+- **THEN** the case's stage is `booking`, and its last activity is `Agreement signed` from `offer` to `booking`

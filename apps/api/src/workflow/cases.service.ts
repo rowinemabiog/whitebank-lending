@@ -65,7 +65,7 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
     on('ApplicationSubmitted', (e) => this.open(e));
     on('DecisionMade', (e) => this.move(e, DECISION[e.payload.outcome]));
     on('OfferAccepted', (e) => this.move(e, { from: ['offer'], to: 'documentation' }));
-    on('AgreementSigned', (e) => this.move(e, { from: ['documentation'], to: 'booking' }));
+    on('AgreementSigned', (e) => this.move(e, { from: ['offer', 'documentation'], to: 'booking' }));
     on('BookingSubmitted', (e) => this.move(e, { from: ['booking'], to: 'pending_checker' }));
     on('LoanBooked', (e) => this.move(e, { from: ['pending_checker'], to: 'disbursed' }));
   }

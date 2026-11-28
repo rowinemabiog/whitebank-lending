@@ -4,7 +4,10 @@ import type { DataSource, EntityManager } from 'typeorm';
 import { EventsModule } from '../common/events';
 import { money } from '../common/money';
 import { DecisioningModule, type RuleSetParameters } from '../decisioning';
+import { DocumentsModule, DocumentsService } from '../documents';
 import { CONSENT_TYPES, IntakeModule, IntakeService, type SubmitApplicationInput } from '../intake';
+import { IntegrationHubModule } from '../integration-hub';
+import { OffersService, SelfServiceModule } from '../self-service';
 import { CASE_ACTIONS, submittedAction, WorkflowModule, type CaseStage } from '../workflow';
 import dataSource from './data-source';
 
@@ -88,13 +91,19 @@ const bornYearsAgo = (years: number) => {
   return d.toISOString().slice(0, 10);
 };
 
+const F1_SIGNED = 'F1 signed';
 const consents = CONSENT_TYPES.map((type) => ({ type, termsVersion: 'v1' }));
 
-const DECIDED_PERSONAS: [string, string, CaseStage, () => SubmitApplicationInput][] = [
+const DECIDED_PERSONAS: [
+  label: string,
+  customerRef: string,
+  stages: CaseStage[],
+  input: () => SubmitApplicationInput,
+][] = [
   [
     'F1',
     'SYN-F1-PRIME',
-    'offer',
+    ['offer'],
     () => ({
       productCode: 'PL',
       amount: money('150000.00'),
@@ -111,7 +120,7 @@ const DECIDED_PERSONAS: [string, string, CaseStage, () => SubmitApplicationInput
   [
     'F6',
     'SYN-F6-SANCTIONS',
-    'declined',
+    ['declined'],
     () => ({
       productCode: 'PL',
       amount: money('50000.00'),
@@ -122,6 +131,23 @@ const DECIDED_PERSONAS: [string, string, CaseStage, () => SubmitApplicationInput
       disbursementAccountRef: 'SYN-ACCT-F6-0001',
       channel: 'web',
       consents,
+    }),
+  ],
+  [
+    F1_SIGNED,
+    'SYN-F1-PRIME',
+    ['offer', 'documentation', 'booking'],
+    () => ({
+      productCode: 'PL',
+      amount: money('150000.00'),
+      tenorMonths: 24,
+      declaredMonthlyIncome: money('78000.00'),
+      fullName: 'Synthetic Applicant Eleven',
+      birthDate: bornYearsAgo(31),
+      disbursementAccountRef: 'SYN-ACCT-F1-0001',
+      channel: 'mobile',
+      consents,
+      cif: 'SYN-F1-PRIME',
     }),
   ],
 ];
@@ -142,37 +168,63 @@ async function seedDecidedCases(db: DataSource) {
         IntakeModule,
         DecisioningModule,
         WorkflowModule,
+        IntegrationHubModule,
+        SelfServiceModule,
+        DocumentsModule,
       ],
     },
     { logger: false },
   );
   try {
     const intake = app.get(IntakeService);
-    const personas: [string, string, CaseStage][] = [];
-    for (const [label, customerRef, stage, input] of DECIDED_PERSONAS) {
+    const waitFor = async (label: string, what: string, check: () => Promise<boolean>) => {
+      const deadline = Date.now() + 10_000;
+      while (!(await check())) {
+        if (Date.now() > deadline) throw new Error(`Demo seed: ${label} never reached ${what}`);
+        await new Promise((r) => setTimeout(r, 50));
+      }
+    };
+    const waitForStage = (label: string, applicationId: string, stages: CaseStage[]) =>
+      waitFor(label, stages.join(' or '), async () => {
+        const [row] = (await db.query(
+          `SELECT "stage" FROM "cases" WHERE "tenant_id" = $1 AND "application_id" = $2`,
+          [PHASE1_TENANT, applicationId],
+        )) as { stage: CaseStage }[];
+        return !!row && stages.includes(row.stage);
+      });
+
+    const ids = new Map<string, string>();
+    for (const [label, customerRef, , input] of DECIDED_PERSONAS) {
       const persona = input();
       const [existing] = (await db.query(
         `SELECT "id" FROM "applications" WHERE "tenant_id" = $1 AND "customer_ref" = $2 AND "full_name" = $3 LIMIT 1`,
         [PHASE1_TENANT, customerRef, persona.fullName],
       )) as { id: string }[];
-      const id = existing?.id ?? (await intake.submit(PHASE1_TENANT, customerRef, persona)).id;
-      personas.push([label, id, stage]);
+      ids.set(label, existing?.id ?? (await intake.submit(PHASE1_TENANT, customerRef, persona)).id);
     }
-    // The bus delivers on setImmediate and the case moves only after DecisionMade.
-    const deadline = Date.now() + 10_000;
-    for (const [label, applicationId, stage] of personas) {
-      let reached: string | undefined;
-      while (reached !== stage) {
-        if (Date.now() > deadline)
-          throw new Error(`Demo seed: ${label} case reached ${reached ?? 'no case'}, not ${stage}`);
-        await new Promise((r) => setTimeout(r, 50));
+    for (const [label, , stages] of DECIDED_PERSONAS)
+      await waitForStage(label, ids.get(label)!, stages);
+
+    const elevenId = ids.get(F1_SIGNED)!;
+    const offers = app.get(OffersService);
+    const offerOf = () => offers.get(PHASE1_TENANT, 'SYN-F1-PRIME', elevenId);
+    await waitFor(F1_SIGNED, 'an offer', async () => !!(await offerOf()));
+    if (!(await offerOf())!.acceptedAt) {
+      await offers.accept(PHASE1_TENANT, 'SYN-F1-PRIME', elevenId, {
+        acknowledged: true,
+        disclosureVersion: 'TIL-PH-2026.1',
+        channel: 'mobile',
+      });
+      await waitFor(F1_SIGNED, 'documents sent for signature', async () => {
         const [row] = (await db.query(
-          `SELECT "stage" FROM "cases" WHERE "tenant_id" = $1 AND "application_id" = $2`,
-          [PHASE1_TENANT, applicationId],
-        )) as { stage: string }[];
-        reached = row?.stage;
-      }
+          `SELECT 1 FROM "agreements" WHERE "tenant_id" = $1 AND "application_id" = $2 AND "envelope_id" IS NOT NULL`,
+          [PHASE1_TENANT, elevenId],
+        )) as unknown[];
+        return !!row;
+      });
     }
+    await app.get(DocumentsService).sign(PHASE1_TENANT, 'SYN-F1-PRIME', elevenId);
+    await waitForStage(F1_SIGNED, elevenId, ['booking']);
   } finally {
     await app.close();
   }

@@ -29,6 +29,11 @@ Grill answers (#21), each with its reason:
 10. **Activity history unchanged:** the existing `Offer accepted` and `Agreement signed` entries cover the flow.
 11. **ADR-0003 R1 amendment:** a generated loan document keeps the schedule as rendered text, a signed record of what was disclosed that lending never reads figures back from, so it is not a system of record. Status line: "Amended 2026-11-28 (#21)".
 
+Added after code review:
+
+- **A signature stands for a lost acceptance:** when `OfferAccepted` was lost, workflow never moved the case to `documentation`, so recovery on sign would leave it in `offer` with a signed agreement. Workflow now moves `offer` or `documentation` to `booking` on `AgreementSigned` (a `workflow-case-tracking` delta).
+- **409 for the borrower's own application without an accepted offer:** `sign()` checks the application belongs to the caller (else 404) before asking for the offer, so an application still in review or declined gets 409, not 404.
+
 Choices made without the grill:
 
 12. **Data sources:** `IntakeService.get` (name, customer reference, product code and version), `ProductsService.getVersion` (product name), `OffersService.get` (accepted terms, fee, core product code, disclosure version), and a fresh `CoreBankingClient.quote(coreProductCode, amount, tenor, rate)` for every figure and the schedule. Total cost of credit = quote's total interest + offer fee (`Decimal`). `SelfServiceModule` adds `exports: [OffersService]`; `self-service/index.ts` re-exports `OffersService` and `type QuotedOffer`. Rejected: adding fields to `OfferAccepted` (ADR-0005 R5 allows it, but the offer read already has everything and `sign()` needs it anyway).
