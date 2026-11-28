@@ -782,6 +782,62 @@
         ]
       }
     },
+    "/v1/applications/{id}/status": {
+      "get": {
+        "operationId": "ApplicationStatusController_get_v1",
+        "parameters": [
+          {
+            "name": "X-Customer-Ref",
+            "in": "header",
+            "description": "The borrower's customer reference: 1-64 letters, digits, - or _",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Plain-language status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationStatusDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "X-Customer-Ref is missing or malformed"
+          },
+          "401": {
+            "description": "Missing, invalid or expired token"
+          },
+          "403": {
+            "description": "The token is a staff token"
+          },
+          "404": {
+            "description": "Not this tenant's and this borrower's application"
+          }
+        },
+        "security": [
+          {
+            "channel": []
+          }
+        ],
+        "tags": [
+          "applications"
+        ]
+      }
+    },
     "/v1/compliance/aml-escalations": {
       "get": {
         "operationId": "AmlEscalationsController_list_v1",
@@ -2313,6 +2369,92 @@
         "required": [
           "disclosureVersion",
           "channel"
+        ]
+      },
+      "NextActionDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "review_offer",
+              "sign_agreement"
+            ],
+            "example": "review_offer"
+          },
+          "label": {
+            "type": "string",
+            "example": "Review your offer"
+          }
+        },
+        "required": [
+          "code",
+          "label"
+        ]
+      },
+      "BorrowerReasonDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "POLICY_REQUIREMENTS_NOT_MET"
+          },
+          "text": {
+            "type": "string",
+            "example": "Your application does not meet our current lending requirements."
+          }
+        },
+        "required": [
+          "code",
+          "text"
+        ]
+      },
+      "ApplicationStatusDto": {
+        "type": "object",
+        "properties": {
+          "applicationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "in_review",
+              "offer_ready",
+              "signing",
+              "preparing_loan",
+              "disbursed",
+              "declined"
+            ],
+            "example": "in_review"
+          },
+          "message": {
+            "type": "string",
+            "example": "Your application is being reviewed."
+          },
+          "nextAction": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NextActionDto"
+              }
+            ]
+          },
+          "reasons": {
+            "description": "Borrower-safe decline reasons; empty unless the stage is declined",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BorrowerReasonDto"
+            }
+          }
+        },
+        "required": [
+          "applicationId",
+          "stage",
+          "message",
+          "nextAction",
+          "reasons"
         ]
       },
       "AmlMatchDto": {

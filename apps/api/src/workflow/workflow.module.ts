@@ -9,5 +9,6 @@ import { CasesService } from './cases.service';
   imports: [ProductsModule, IntakeModule, DecisioningModule],
   controllers: [CasesController],
   providers: [CasesService],
+  exports: [CasesService],
 })
 export class WorkflowModule {}

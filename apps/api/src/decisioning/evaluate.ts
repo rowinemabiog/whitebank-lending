@@ -1,4 +1,4 @@
-import type { ScoreResult } from '../ai-scoring';
+import { REASONS, type ScoreResult } from '../ai-scoring';
 import { Decimal, formatMoney } from '../common/money';
 import type { Outcome } from './decision.entity';
 
@@ -95,6 +95,13 @@ export const TRIGGER_CODES = [
 export type TriggerCode = (typeof TRIGGER_CODES)[number];
 
 export const POLICY_REQUIREMENTS_NOT_MET = 'POLICY_REQUIREMENTS_NOT_MET';
+const POLICY_TEXT = 'Your application does not meet our current lending requirements.';
+
+export const borrowerReasons = (codes: string[]): { code: string; text: string }[] =>
+  codes.map((code) => ({
+    code,
+    text: Object.hasOwn(REASONS, code) ? REASONS[code as keyof typeof REASONS] : POLICY_TEXT,
+  }));
 
 export interface RuleResult {
   id: RuleId;

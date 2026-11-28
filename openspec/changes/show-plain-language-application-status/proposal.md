@@ -26,7 +26,7 @@ None. Workflow, decisioning and ai-scoring each gain one in-process export. Thei
 - **Modules:**
   - `self-service`: new status controller and service.
   - `workflow`: exports a `stageOf` read so self-service does not copy the case state machine.
-  - `decisioning`: exports `borrowerReasons` and the policy reason text.
+  - `decisioning`: exports `borrowerReasons`, which holds the policy reason text.
   - `ai-scoring`: exports `REASONS` from its index.
 - **API:** one new channel route. No migration, no new events, no new dependency.
 - **Out of scope:** push, SMS and email notifications (`LND-NTF-001`), webhooks, information requests (`LND-WF-007`), per-tenant or per-language copy, and a staff view.

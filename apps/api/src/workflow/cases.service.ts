@@ -145,6 +145,11 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
     });
   }
 
+  async stageOf(tenantId: string, applicationId: string): Promise<CaseStage | null> {
+    const c = await this.db.getRepository(Case).findOneBy({ tenantId, applicationId });
+    return c?.stage ?? null;
+  }
+
   async list(tenantId: string, status: CaseStatus): Promise<CaseView[]> {
     const stage =
       status === 'open'
