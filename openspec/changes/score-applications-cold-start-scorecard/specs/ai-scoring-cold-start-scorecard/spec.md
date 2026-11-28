@@ -2,7 +2,7 @@
 
 ### Requirement: Cold-start score without historical data (LND-AIS-004)
 
-The system SHALL score an application from six facts only: the bureau score (a whole number from 300 to 850, or none), the bureau file depth (`full`, `thin` or `none`), debt-to-income as a ratio, the requested amount, the requested tenor in months and the months in current employment. It SHALL need no historical loan data. The score SHALL be a whole number from 450 to 820. The grade SHALL be A at 740 or above, B at 700 or above, C at 600 or above, D at 560 or above, and E below 560. The same facts SHALL always give the same result, including the model version `cold-start-v1`.
+The system SHALL score an application from six facts only, with no historical loan data: the bureau score (300 to 850, or none), the bureau file depth (`full`, `thin` or `none`), debt-to-income as a ratio, the requested amount, the tenor in months and the months in current employment. The score SHALL be a whole number from 450 to 820, graded A at 740 or above, B at 700 or above, C at 600 or above, D at 560 or above, and E below 560.
 
 #### Scenario: F1 prime facts score 742 grade A
 
@@ -17,6 +17,10 @@ The system SHALL score an application from six facts only: the bureau score (a w
 - **THEN** the score is 610 and the grade is C
 - **AND** the first reason is `LIMITED_CREDIT_HISTORY`, a negative reason whose borrower text is "Limited credit history"
 
+### Requirement: Deterministic, versioned score (LND-AIS-004)
+
+The same facts SHALL always give the same result, and every result SHALL carry the model version `cold-start-v1`.
+
 #### Scenario: Same facts give the same result
 
 - **GIVEN** the F1 prime facts
@@ -25,7 +29,7 @@ The system SHALL score an application from six facts only: the bureau score (a w
 
 ### Requirement: Score result with probability of default and recommended terms (LND-AIS-001)
 
-The system SHALL return, with every score, a probability of default as an exact decimal fraction and recommended terms. The probability of default SHALL be `max(0.006, round((900 − score) / 9) / 1000)`. The recommended amount SHALL be the requested amount times 1 for grade A, 0.8 for grade B and 0.5 for grade C, rounded down to a whole thousand pesos, so it is never above the request. The recommended tenor SHALL be the requested tenor. Grades D and E SHALL have no recommended terms. The system SHALL reject a missing or invalid fact with an error that names it.
+The system SHALL return with every score a probability of default, an exact decimal fraction equal to `max(0.006, round((900 − score) / 9) / 1000)`, and recommended terms. The recommended amount SHALL be the requested amount times 1 for grade A, 0.8 for B and 0.5 for C, rounded down to a whole thousand pesos, so it is never above the request; the recommended tenor SHALL be the requested tenor.
 
 #### Scenario: F1 prime facts recommend the full request
 
@@ -40,11 +44,25 @@ The system SHALL return, with every score, a probability of default as an exact 
 - **WHEN** a module scores them
 - **THEN** the recommended terms are amount 100000.00 over 36 months, which is below the requested amount
 
+### Requirement: No recommended terms below grade C or for a zero amount (LND-AIS-001)
+
+Grades D and E, and any request whose recommended amount rounds down to zero, SHALL have no recommended terms.
+
+#### Scenario: Request below a thousand pesos has no recommended terms
+
+- **GIVEN** the F1 prime facts with requested amount 800.00
+- **WHEN** a module scores them
+- **THEN** the grade is A and there are no recommended terms
+
 #### Scenario: Grade E has no recommended terms
 
 - **GIVEN** the facts bureau score 400, file `full`, debt-to-income 0.55, requested amount 50000.00, tenor 48 months and 6 months in current employment
 - **WHEN** a module scores them
 - **THEN** the score is 450, the grade is E and there are no recommended terms
+
+### Requirement: Invalid scoring input is rejected by name (LND-AIS-001)
+
+The system SHALL reject a missing or invalid fact with an invalid scoring input error that names it.
 
 #### Scenario: Missing fact fails with an error naming it
 

@@ -22,8 +22,8 @@ No `ai-scoring` module exists yet. Decisioning (#18) will call it in F1 step 03 
 apps/api/src/ai-scoring/
   index.ts                  # public surface: AiScoringModule, ScoringService, ScoringInputInvalid, types
   ai-scoring.module.ts      # providers + exports: [ScoringService]
-  scoring.service.ts        # ScoringService, ScoringInput, ScoreResult, ScoringInputInvalid
-  cold-start-scorecard.ts   # the points table, reason catalogue, grade, PD, terms (pure functions)
+  scoring.service.ts        # ScoringService (validates, then scores), ScoringInputInvalid
+  cold-start-scorecard.ts   # ScoringInput, ScoreResult, ReasonCode; points table, reasons, grade, PD, terms (pure)
 apps/api/test/ai-scoring-cold-start-scorecard.e2e-spec.ts
 ```
 
@@ -59,7 +59,7 @@ Facts are plain values, not a `CreditReport`, so the scorer has no dependency on
 
 ### Validation: `ScoringInputInvalid`
 
-`score()` checks each field in the contract's order and throws `new ScoringInputInvalid(field, message)` at the first one that fails. The message starts with the field name, e.g. `debtToIncome is required` or `bureauScore must be null unless bureauFile is full`. `field` is a public property. It extends `Error`, not an `HttpException`: there is no endpoint, and a caller bug should surface as a 500 if one ever leaks to HTTP. A hand-written check is enough for six fields; class-validator is for request DTOs.
+`score()` first checks that every field is present, in the contract's order, then checks values (`bureauFile` before `bureauScore`, because the score rule depends on the file depth), and throws `new ScoringInputInvalid(field, message)` at the first one that fails. The message starts with the field name, e.g. `debtToIncome is required` or `bureauScore must be null unless bureauFile is full`. `field` is a public property. It extends `Error`, not an `HttpException`: there is no endpoint, and a caller bug should surface as a 500 if one ever leaks to HTTP. A hand-written check is enough for six fields; class-validator is for request DTOs.
 
 ### Points table (synthetic, `cold-start-scorecard.ts`)
 
@@ -82,14 +82,14 @@ Checks: F1 620 + 52 + 40 + 0 + 30 = **742 A**. Thin 620 − 60 + 40 − 10 + 20 
 
 - **Grade:** the prototype's `gradeOf`: A ≥ 740, B ≥ 700, C ≥ 600, D ≥ 560, otherwise E.
 - **PD:** the prototype's `pdOf` as a fraction: `Decimal(900 − score).div(9).toDecimalPlaces(0).div(1000)`, floored at `0.006`. 742 gives `0.018`. The prototype's case shows 1.6 %, but that is a hard-coded value that contradicts its own formula; we follow the formula.
-- **Recommended:** `requestedAmount × {A: 1, B: 0.8, C: 0.5}[grade]`, rounded down to a whole ₱1,000 (`div(1000).floor().mul(1000)`). The tenor is the requested tenor. D and E give `null`. Rounding down keeps the amount at or below the request.
+- **Recommended:** `requestedAmount × {A: 1, B: 0.8, C: 0.5}[grade]`, rounded down to a whole ₱1,000 (`div(1000).floor().mul(1000)`). The tenor is the requested tenor. D and E give `null`, and so does an amount that rounds down to zero (a request under ₱1,000 to ₱2,000, depending on grade), so a zero amount never reads as an offer. Rounding down keeps the amount at or below the request.
 
 ### Reasons
 
 Facts with non-zero points are ranked by absolute points. Ties keep a fixed order: bureau, debt-to-income, employment, tenor. The first three become reasons. Each code has one catalogue entry:
 
 - `direction` comes from the sign of the points.
-- `staffText` may include the value: "Bureau score 780", "Thin bureau file: too little history to score", "Debt-to-income 15%", "Employed 72 months", "Tenor 48 months".
+- `staffText` may include the value (debt-to-income shows one decimal, rounded down, so it never shows a value past the band's cut-off): "Bureau score 780", "Thin bureau file: too little history to score", "Debt-to-income 15%", "Employed 72 months", "Tenor 48 months".
 - `borrowerText` is fixed plain language with no field name, code or digit: "Strong record of repaying credit", "Limited credit history", "Existing debt payments are low compared with income", and so on.
 
 ## Decisions (grill, 2026-11-28)
@@ -102,7 +102,7 @@ Facts with non-zero points are ranked by absolute points. Ties keep a fixed orde
 6. **Points table** as above. Why: the F1 facts land exactly on 742 A, and the thin file lands on C with the same ₱100k recommendation as the prototype.
 7. **Fact sets:** F1 = 780 / full / 0.15 / ₱150,000 / 24 months / 72 months employed; thin file = none / thin / 0.11 / ₱200,000 / 36 months / 36 months employed. Why: both mirror the prototype cases.
 8. **Reasons:** ranked by absolute points with a fixed tie order, positive and negative, up to three. Staff text may carry values; borrower text is fixed and free of field names, codes and digits. Why: reasons come straight from the contributions (`LND-AIS-003`), and the borrower text is safe to show.
-9. **Recommended terms:** A 100 %, B 80 %, C 50 %, rounded down to ₱1,000; tenor as requested; D and E give `null`. Why: the prototype's B and thin-file C cases match, and the amount never exceeds the request.
+9. **Recommended terms:** A 100 %, B 80 %, C 50 %, rounded down to ₱1,000; tenor as requested; D and E give `null`, and so does an amount that rounds down to zero (a request under ₱1,000 to ₱2,000, depending on grade), so a zero amount never reads as an offer. Why: the prototype's B and thin-file C cases match, and the amount never exceeds the request.
 
 ## Rejected
 

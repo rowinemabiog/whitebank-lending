@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AiScoringModule } from './ai-scoring';
 import { EventsModule } from './common/events';
 import { dataSourceOptions } from './db/data-source';
 import { HealthController } from './health.controller';
@@ -18,6 +19,7 @@ import { ProductsModule } from './products';
     PlatformModule,
     IntegrationHubModule,
     ProductsModule,
+    AiScoringModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
