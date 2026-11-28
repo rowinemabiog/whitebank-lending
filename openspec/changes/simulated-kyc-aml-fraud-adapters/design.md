@@ -112,7 +112,7 @@ interface Persona {
   label: string;
   bureau?: BureauBehaviour;
   kyc?: Behaviour<{ outcome; liveness; reasons }>;
-  aml?: Behaviour<{ matches: { listName; summary }[] }>; // empty = clear
+  aml?: Behaviour<{ outcome: 'clear' } | { outcome: 'match'; matches: { listName; summary }[] }>;
   fraud?: Behaviour<{ riskLevel; signals: { code; description }[] }>;
 }
 ```
@@ -146,11 +146,11 @@ It waits `delayMs`, then:
 - `malformed` returns `malformed`, cast;
 - otherwise it returns `b?.result`.
 
-Each simulator maps `undefined` to its neutral answer and adds `providerMode: 'simulated'`. Malformed payloads:
+Each persona `result` is the category's result without `providerMode`. Each simulator maps `undefined` to its neutral answer and spreads in `providerMode: 'simulated'`, malformed payloads included. Malformed payloads:
 
-- KYC `{ outcome: 'passed', providerMode: 'simulated' }`;
-- AML `{ outcome: 'match', providerMode: 'simulated', matches: [] }`;
-- fraud `{ riskLevel: 'severe', signals: 'velocity', providerMode: 'simulated' }`.
+- KYC `{ outcome: 'passed' }`;
+- AML `{ outcome: 'match', matches: [] }`;
+- fraud `{ riskLevel: 'severe', signals: 'velocity' }`.
 
 `SimulatedCreditBureau` keeps its own switch (no drive-by refactor).
 

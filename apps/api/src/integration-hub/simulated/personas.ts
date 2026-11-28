@@ -8,9 +8,23 @@ export interface BureauBehaviour {
   };
 }
 
+export interface Behaviour<R> {
+  delayMs?: number;
+  fail?: 'outage' | 'timeout' | 'malformed';
+  result?: R;
+}
+
 export interface Persona {
   label: string;
   bureau?: BureauBehaviour;
+  kyc?: Behaviour<{ outcome: 'pass' | 'fail'; liveness: 'pass' | 'fail'; reasons: string[] }>;
+  aml?: Behaviour<
+    { outcome: 'clear' } | { outcome: 'match'; matches: { listName: string; summary: string }[] }
+  >;
+  fraud?: Behaviour<{
+    riskLevel: 'low' | 'medium' | 'high';
+    signals: { code: string; description: string }[];
+  }>;
 }
 
 export const PERSONAS: Record<string, Persona> = {
@@ -30,6 +44,9 @@ export const PERSONAS: Record<string, Persona> = {
         worstDelinquencyDays: 0,
       },
     },
+    kyc: { delayMs: 100, result: { outcome: 'pass', liveness: 'pass', reasons: [] } },
+    aml: { delayMs: 50, result: { outcome: 'clear' } },
+    fraud: { delayMs: 50, result: { riskLevel: 'low', signals: [] } },
   },
   'SYN-F6-SANCTIONS': {
     label: 'F6 sanctions hit (the hit is the AML adapter’s; the bureau file is ordinary)',
@@ -46,12 +63,60 @@ export const PERSONAS: Record<string, Persona> = {
         worstDelinquencyDays: 0,
       },
     },
+    aml: {
+      result: {
+        outcome: 'match',
+        matches: [{ listName: 'OFAC SDN (simulated)', summary: '94% name match (synthetic)' }],
+      },
+    },
   },
   'SYN-THIN-FILE': {
     label: 'Thin bureau file, too little history to score',
     bureau: { report: { score: null, activeLoans: [], worstDelinquencyDays: 0 } },
   },
-  'SYN-OUTAGE': { label: 'Provider outage', bureau: { fail: 'outage' } },
-  'SYN-TIMEOUT': { label: 'Provider never answers', bureau: { fail: 'timeout' } },
-  'SYN-MALFORMED': { label: 'Provider replies off-contract', bureau: { fail: 'malformed' } },
+  'SYN-FRAUD-HIGH': {
+    label: 'High fraud risk',
+    fraud: {
+      result: {
+        riskLevel: 'high',
+        signals: [
+          {
+            code: 'velocity',
+            description: '4 applications with this mobile number in 24 hours (synthetic)',
+          },
+          {
+            code: 'duplicate-identity',
+            description: 'ID number already used by another applicant (synthetic)',
+          },
+        ],
+      },
+    },
+  },
+  'SYN-KYC-FAIL': {
+    label: 'Fails eKYC: face does not match the ID and liveness fails',
+    kyc: {
+      result: { outcome: 'fail', liveness: 'fail', reasons: ['face-mismatch', 'liveness-failed'] },
+    },
+  },
+  'SYN-OUTAGE': {
+    label: 'Provider outage',
+    bureau: { fail: 'outage' },
+    kyc: { fail: 'outage' },
+    aml: { fail: 'outage' },
+    fraud: { fail: 'outage' },
+  },
+  'SYN-TIMEOUT': {
+    label: 'Provider never answers',
+    bureau: { fail: 'timeout' },
+    kyc: { fail: 'timeout' },
+    aml: { fail: 'timeout' },
+    fraud: { fail: 'timeout' },
+  },
+  'SYN-MALFORMED': {
+    label: 'Provider replies off-contract',
+    bureau: { fail: 'malformed' },
+    kyc: { fail: 'malformed' },
+    aml: { fail: 'malformed' },
+    fraud: { fail: 'malformed' },
+  },
 };

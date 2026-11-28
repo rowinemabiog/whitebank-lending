@@ -48,6 +48,9 @@ const VARS = [
   'NODE_ENV',
   'CORE_BANKING_MODE',
   'CREDIT_BUREAU_MODE',
+  'KYC_MODE',
+  'AML_MODE',
+  'FRAUD_MODE',
 ] as const;
 const SECRET = 'synthetic-channel-secret-32chars';
 
@@ -283,6 +286,9 @@ describe('platform-channel-access', () => {
       NODE_ENV: 'production',
       CORE_BANKING_MODE: 'simulated',
       CREDIT_BUREAU_MODE: 'simulated',
+      KYC_MODE: 'simulated',
+      AML_MODE: 'simulated',
+      FRAUD_MODE: 'simulated',
       CHANNEL_CLIENT_TENANT_ID: tenant,
       CHANNEL_CLIENT_ID: `env-app-${randomUUID()}`,
       CHANNEL_CLIENT_SECRET: 'dev-only-channel-secret-change-me-0000',

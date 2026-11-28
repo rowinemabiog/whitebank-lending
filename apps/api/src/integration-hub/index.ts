@@ -18,4 +18,15 @@ export {
   runCreditBureauConformance,
   type ConformanceSubjects,
 } from './credit-bureau/credit-bureau.conformance';
+export { KycClient, type KycInquiry, type KycResult } from './kyc/kyc';
+export { runKycConformance, type KycSubjects } from './kyc/kyc.conformance';
+export { AmlClient, type AmlInquiry, type AmlMatch, type AmlResult } from './aml/aml';
+export { runAmlConformance, type AmlSubjects } from './aml/aml.conformance';
+export {
+  FraudClient,
+  type FraudAssessment,
+  type FraudInquiry,
+  type FraudSignal,
+} from './fraud/fraud';
+export { runFraudConformance, type FraudSubjects } from './fraud/fraud.conformance';
 export { ProviderUnavailable, type UnavailableReason } from './provider-unavailable';
