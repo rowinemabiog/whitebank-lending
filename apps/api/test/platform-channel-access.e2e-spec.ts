@@ -46,6 +46,8 @@ const VARS = [
   'CHANNEL_CLIENT_SECRET',
   'IDENTITY_MODE',
   'NODE_ENV',
+  'CORE_BANKING_MODE',
+  'CREDIT_BUREAU_MODE',
 ] as const;
 const SECRET = 'synthetic-channel-secret-32chars';
 
@@ -78,15 +80,24 @@ describe('platform-channel-access', () => {
 
   const startupError = async (vars: Parameters<typeof setEnv>[0]) => {
     setEnv(vars);
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    const failing = moduleRef.createNestApplication();
+    const opened: Promise<DataSource>[] = [];
+    const initialize = DataSource.prototype.initialize;
+    const spy = jest.spyOn(DataSource.prototype, 'initialize').mockImplementation(function (
+      this: DataSource,
+    ) {
+      const ready = initialize.call(this);
+      opened.push(ready);
+      return ready;
+    });
     try {
-      await failing.init();
+      const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+      await moduleRef.createNestApplication().init();
       return undefined;
     } catch (e) {
       return (e as Error).message;
     } finally {
-      await failing.close();
+      spy.mockRestore();
+      await Promise.all(opened.map((ready) => ready.then((ds) => ds.destroy()).catch(() => {})));
     }
   };
 
@@ -270,6 +281,8 @@ describe('platform-channel-access', () => {
   it('placeholder secret from .env.example is refused in production', async () => {
     const error = await startupError({
       NODE_ENV: 'production',
+      CORE_BANKING_MODE: 'simulated',
+      CREDIT_BUREAU_MODE: 'simulated',
       CHANNEL_CLIENT_TENANT_ID: tenant,
       CHANNEL_CLIENT_ID: `env-app-${randomUUID()}`,
       CHANNEL_CLIENT_SECRET: 'dev-only-channel-secret-change-me-0000',
