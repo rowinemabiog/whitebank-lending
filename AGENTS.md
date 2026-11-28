@@ -25,9 +25,32 @@ Read the relevant spec before changing behavior. Non-trivial changes need `opens
 | Specs                            | `openspec/specs/<module>-<capability>/spec.md` — flat, never nested                                                  |
 | Decisions                        | `docs/adr/NNNN-<slug>.md`                                                                                            |
 
+## Module names (ADR-0001)
+
+`<module>` in the table above is the Nest module for the requirement's PRD prefix. NFR is cross-cutting and has no module.
+
+| PRD prefix | PRD module                          | Nest module       |
+| ---------- | ----------------------------------- | ----------------- |
+| PC         | 6.1 Loan product configurator       | `products`        |
+| INT        | 6.2 Application intake              | `intake`          |
+| WF         | 6.3 Workflow and case management    | `workflow`        |
+| DOC        | 6.4 Documents and e-signature       | `documents`       |
+| COL        | 6.5 Collateral management           | `collateral`      |
+| BKG        | 6.6 Booking and disbursement        | `booking`         |
+| SS         | 6.7 Borrower self-service           | `self-service`    |
+| CLX        | 6.8 Collections and recovery        | `collections`     |
+| RPT        | 6.9 Analytics and reporting         | `reporting`       |
+| NTF        | 6.10 Notifications                  | `notifications`   |
+| PLT        | 6.11 Platform and administration    | `platform`        |
+| DEC        | 7.2 Rules engine                    | `decisioning`     |
+| AIS        | 7.3 AI credit scoring               | `ai-scoring`      |
+| IH         | 9.1 Integration hub                 | `integration-hub` |
+| CMP        | Compliance, security and governance | `compliance`      |
+
 ## Commands
 
 - `docker compose up -d` — Postgres 17 for dev and tests
+- `pnpm --filter @whitebank-lending/api migration:run` — apply migrations to the dev database (tests run them automatically)
 - `pnpm dev` — api on :3001 (Swagger at /docs), staff on :3000
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm format:check`
 - `pnpm exec openspec validate --all --strict`

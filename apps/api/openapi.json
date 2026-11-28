@@ -24,6 +24,57 @@
           "health"
         ]
       }
+    },
+    "/v1/calendar/business-day": {
+      "get": {
+        "operationId": "CalendarController_businessDay_v1",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "description": "Start date (YYYY-MM-DD)",
+            "schema": {
+              "format": "date",
+              "example": "2026-03-06",
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "required": true,
+            "in": "query",
+            "description": "Business days after from; 0 rolls from forward to a business day",
+            "schema": {
+              "minimum": 0,
+              "maximum": 365,
+              "example": 5,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessDayDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "from or days is missing or invalid"
+          },
+          "422": {
+            "description": "No holiday calendar is loaded for a year the calculation passes through"
+          }
+        },
+        "tags": [
+          "calendar"
+        ]
+      }
     }
   },
   "info": {
@@ -48,6 +99,19 @@
         },
         "required": [
           "status"
+        ]
+      },
+      "BusinessDayDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-03-13"
+          }
+        },
+        "required": [
+          "date"
         ]
       }
     }
