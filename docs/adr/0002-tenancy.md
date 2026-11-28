@@ -1,6 +1,6 @@
 # ADR-0002: Tenancy from day one
 
-Status: Accepted (2026-11-28)
+Status: Accepted (2026-11-28). Amended 2026-11-28 (#9): R2 clarified for provider mode.
 
 ## Context
 
@@ -9,7 +9,7 @@ Phase 1 runs one bank; Phase 2 adds several banks per deployment (`LND-NFR-007`,
 ## Decision
 
 - R1: Every table has a `tenant_id` column, `NOT NULL`, and every query on tenant data filters by it.
-- R2: No bank-specific code. Every bank-specific setting (policy, branding, providers, credentials, calendars) lives in tenant configuration, versioned per P1.
+- R2: No bank-specific code. Every bank-specific setting (policy, branding, providers, credentials, calendars) lives in tenant configuration, versioned per P1. Provider mode (simulated, sandbox, live) is deployment environment configuration (`LND-IH-008`), not tenant configuration. Per-tenant provider selection and credentials (`LND-IH-002`) are tenant configuration when built.
 
 ## Consequences
 
