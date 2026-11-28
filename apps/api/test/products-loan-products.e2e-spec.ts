@@ -6,6 +6,7 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { money } from '../src/common/money';
 import { configureApp } from '../src/configure-app';
+import { seedDemoData } from '../src/db/seed';
 import { StaffUser } from '../src/platform/staff-identity.entity';
 import { LoanProduct, LoanProductRate } from '../src/products/loan-product.entity';
 import { ProductsService } from '../src/products';
@@ -167,6 +168,27 @@ describe('products-loan-products', () => {
     const pinned = await app.get(ProductsService).getVersion(otherTenant, 'PL', 1);
     expect(pinned?.version).toBe(1);
     expect(pinned?.rates.find((r) => r.grade === 'A')?.annualRate.toFixed(2)).toBe('14.40');
+  });
+
+  it('Demo seed runs again without duplicates', async () => {
+    await seedDemoData(db);
+    const res = await get('/v1/products', phase1Token);
+    expect(res.body.filter((p: { code: string }) => p.code === 'PL')).toEqual([SEEDED_PL]);
+    expect(
+      await db.getRepository(LoanProduct).countBy({ tenantId: PHASE1_TENANT, code: 'PL' }),
+    ).toBe(1);
+  });
+
+  it('Demo seed is refused in production', async () => {
+    const before = await db.getRepository(LoanProduct).count();
+    const nodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      await expect(seedDemoData(db)).rejects.toThrow('Demo seed is refused in production');
+    } finally {
+      process.env.NODE_ENV = nodeEnv;
+    }
+    expect(await db.getRepository(LoanProduct).count()).toBe(before);
   });
 
   it("Another tenant's pinned version is not returned", async () => {

@@ -11,7 +11,8 @@
     "openapi:emit": "UPDATE_OPENAPI=1 jest -t openapi",
     "migration:generate": "pnpm build && typeorm -d dist/db/data-source.js migration:generate",
     "migration:run": "pnpm build && typeorm -d dist/db/data-source.js migration:run",
-    "migration:revert": "pnpm build && typeorm -d dist/db/data-source.js migration:revert"
+    "migration:revert": "pnpm build && typeorm -d dist/db/data-source.js migration:revert",
+    "db:seed": "pnpm build && node dist/db/seed.js"
   },
   "jest": {
     "testEnvironment": "node",

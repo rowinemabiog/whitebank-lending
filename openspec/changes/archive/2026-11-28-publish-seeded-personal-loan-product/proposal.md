@@ -16,7 +16,7 @@ Intake (#16), decisioning (#18) and offers (#20) each need the product being app
 
   A product version, once stored, never changes.
 
-- **Seed migration** for `PL` v1 in the Phase 1 tenant. It uses the prototype's figures:
+- **Demo seed** (`pnpm --filter @whitebank-lending/api db:seed`, also run by the test global setup) for `PL` v1 in the Phase 1 tenant. It is separate from migrations, can run again, and refuses production. It uses the prototype's figures:
   - "Personal loan", core product `SIM-PL`;
   - ₱20,000–₱500,000 over 6–36 months;
   - rates A 14.40, B 16.80, C 19.20, D 21.60, E 24.00 (percent a year; the prototype's monthly add-on rates × 12);
@@ -33,7 +33,7 @@ Intake (#16), decisioning (#18) and offers (#20) each need the product being app
 
 ### New Capabilities
 
-- `products-loan-products`: published, versioned loan products per tenant (core product reference, amount and tenor ranges, per-grade rates, fee, auto-approval limit, automation setting); reading them over HTTP and through `ProductsService`; reading a pinned version; tenant isolation; the seeded synthetic `PL` v1.
+- `products-loan-products`: published, versioned loan products per tenant (core product reference, amount and tenor ranges, per-grade rates, fee, auto-approval limit, automation setting); reading them over HTTP and through `ProductsService`; reading a pinned version; tenant isolation; the synthetic `PL` v1 demo seed, which never runs in production.
 
 ### Modified Capabilities
 
@@ -43,7 +43,7 @@ None.
 
 - **Nest modules:** new `products` module (ADR-0001 R1: created by the first change that needs it), registered in `app.module.ts`. It imports only `platform`'s public auth decorators and `common/money`. No other module changes.
 - **API contract:** two new GET routes; `openapi.json` regenerated.
-- **Database:** new tables `loan_products` and `loan_product_rates`, both with `tenant_id` (ADR-0002 R1), money and rates as `numeric` (ADR-0003 R2). Two migrations: create, then seed.
+- **Database:** new tables `loan_products` and `loan_product_rates`, both with `tenant_id` (ADR-0002 R1), money and rates as `numeric` (ADR-0003 R2). One migration creates the tables; it writes no rows.
 - **Dependencies:** none.
 - **Follow-up issue:** open both GET routes to channel tokens, blocked by #10 and #11.
 

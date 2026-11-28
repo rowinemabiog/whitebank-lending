@@ -54,6 +54,7 @@ Read the relevant spec before changing behavior. Non-trivial changes need `opens
 
 - `docker compose up -d` — Postgres 17 for dev and tests
 - `pnpm --filter @whitebank-lending/api migration:run` — apply migrations to the dev database (tests run them automatically)
+- `pnpm --filter @whitebank-lending/api db:seed` — load synthetic demo data (refused in production; tests run it automatically). New demo data goes here, never in a migration (#37 moves the older persona and tenant seeds)
 - `pnpm dev` — api on :3001 (Swagger at /docs), staff on :3000. In an issue worktree, use the ports in `.env.wt` instead (see Parallel development).
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm format:check`
 - `pnpm exec openspec validate --all --strict`

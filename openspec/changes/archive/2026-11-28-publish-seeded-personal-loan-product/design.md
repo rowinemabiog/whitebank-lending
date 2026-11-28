@@ -29,7 +29,7 @@ No `products` module exists. `common/events.ts` already carries `productCode` an
 | `products.module.ts`                  | `ProductsModule`, which exports `ProductsService`                                                         |
 | `index.ts`                            | Public surface: `ProductsModule`, `ProductsService`, `type ProductTerms`, `type RiskGrade`, `RISK_GRADES` |
 
-Migrations (`apps/api/src/db/migrations/`): `<ts>-CreateLoanProducts.ts`, generated; `<ts+1>-SeedPersonalLoanProduct.ts`, hand-written. Tests go in `apps/api/test/products-loan-products.e2e-spec.ts`.
+Migration (`apps/api/src/db/migrations/`): `<ts>-CreateLoanProducts.ts`, generated, schema only. Demo seed: `apps/api/src/db/seed.ts` exports `seedDemoData(dataSource)` (throws when `NODE_ENV=production`; one transaction; `ON CONFLICT DO NOTHING`, so it can run again) and runs as a script through `db:seed`. `apps/api/test/global-setup.ts` calls it after the migrations. Tests go in `apps/api/test/products-loan-products.e2e-spec.ts`.
 
 ### Tables
 
@@ -104,6 +104,7 @@ Every query filters by `tenant_id` (ADR-0002 R1). The service maps entities to `
 - **Every staff role may read products; channel access comes in a follow-up issue blocked by #10 and #11.** Why: #10 defines how channel tokens are told apart, and it is not merged. #16 reads products in-process, so it does not wait on HTTP channel access. The prototype `NAV` limits the `products` screen to risk, admin and compliance, but that is the configurator; the `new-app` screen used by branch and officer staff also shows product names and ranges, so reading is wider than configuring.
 - **Every row is a published, immutable version; there is no status column.** `getPublished` takes the highest version and `getVersion` takes an exact one. Why: nothing writes drafts yet. PC-005 adds draft and review states when it needs them.
 - **Rates in a child table, `numeric(9,6)`.** Why: ADR-0003 R2 requires `numeric` for rates, which a JSON column would not give. The JSON form keeps at least 2 decimals and never rounds away stored precision.
+- **`PL` v1 is a demo seed script, not a migration (decided after review on PR #35).** Why: anything that runs migrations in production would otherwise give the real tenant a synthetic, auto-approving product with made-up rates and fees. Migrations keep schema and real reference data only. The seed refuses `NODE_ENV=production` and uses `ON CONFLICT DO NOTHING`, so dev, demos and tests can run it repeatedly. The existing persona and tenant seed migrations move the same way in a separate chore issue with an ADR.
 - **Service lookups take the tenant as their first argument.** Why: ADR-0006 R5. Callers pass `staff.tenantId`, or the event's `tenantId`.
 
 ### Rejected
@@ -114,6 +115,7 @@ Every query filters by `tenant_id` (ADR-0002 R1). The service maps entities to `
 - **Seeding automation `off` or `shadow`.** F1 could not auto-approve. A kill switch now would be unrequested scope.
 - **Waiting for #10 to serve channel callers.** #10 does not block this issue, and #16 does not need the HTTP route.
 - **A `status` column (draft, published, archived) now.** It has no writer until PC-005.
+- **A seed migration for `PL` v1 (the original plan).** Production would get the demo product. A migration that skips itself in production would record itself as applied while doing nothing, so the migration history would mean different things per environment.
 - **Rates as a JSON object, or five rate columns.** JSON breaks ADR-0003 R2. Five columns would hard-code the grade set into the schema.
 - **Rates as `toFixed(2)`.** It would silently round a rate like 14.125.
 - **`getPublished` throwing 404.** A 404 is wrong for intake, which needs 422.
@@ -126,7 +128,7 @@ Every query filters by `tenant_id` (ADR-0002 R1). The service maps entities to `
 
 ## Migration Plan
 
-Two new migrations, applied by `migration:run` and by the test global setup. Rollback: `down` deletes the seed rows, then drops `loan_product_rates` and `loan_products`. Nothing else depends on them yet.
+One new migration, applied by `migration:run` and by the test global setup. Development and demo environments then run `db:seed`; production never does. Rollback: `down` drops `loan_product_rates` and `loan_products`. Nothing else depends on them yet.
 
 ## Open Questions
 

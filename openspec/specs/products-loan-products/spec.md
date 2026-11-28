@@ -8,11 +8,11 @@ Published, versioned loan products per tenant: the core product each one referen
 
 ### Requirement: Published loan products reference a core product (LND-PC-001)
 
-The system SHALL keep, per tenant, immutable product versions (code and version from 1), each with a name, a core banking product code and an automation setting (`off`, `shadow` or `live`). The system SHALL list the latest version of each of the signed-in staff user's tenant's products, ordered by code. Any staff role MAY read products; a request without a valid staff token SHALL get a 401 problem. The Phase 1 tenant SHALL hold the synthetic product `PL` version 1.
+The system SHALL keep, per tenant, immutable product versions (code and version from 1), each with a name, a core banking product code and an automation setting (`off`, `shadow` or `live`). The system SHALL list the latest version of each of the signed-in staff user's tenant's products, ordered by code. Any staff role MAY read products; a request without a valid staff token SHALL get a 401 problem.
 
 #### Scenario: Product list returns the seeded personal loan
 
-- **GIVEN** a staff user of the Phase 1 tenant is signed in
+- **GIVEN** the demo seed has run, and a staff user of the Phase 1 tenant is signed in
 - **WHEN** the user lists products
 - **THEN** the response is 200 and contains `PL` version 1 with name "Personal loan", core product `SIM-PL`, automation `live`, amounts 20000.00 to 500000.00, tenor 6 to 36 months, fee 1500.00, auto-approval limit 300000.00, and rates A 14.40, B 16.80, C 19.20, D 21.60 and E 24.00, with every amount, the fee and every rate as a decimal string
 
@@ -27,6 +27,22 @@ The system SHALL keep, per tenant, immutable product versions (code and version 
 - **GIVEN** the Phase 1 tenant has product `PL`
 - **WHEN** a client lists products without a token, and asks for `PL` without a token
 - **THEN** both responses are 401 problem details
+
+### Requirement: Demo product seed outside production (LND-PC-001)
+
+The system SHALL provide a demo seed, run separately from schema migrations, that gives the Phase 1 tenant the synthetic product `PL` version 1 ("Personal loan", core product `SIM-PL`, automation `live`). Running the seed again SHALL change nothing. The seed SHALL refuse to run in production and write nothing there; schema migrations SHALL create no products.
+
+#### Scenario: Demo seed runs again without duplicates
+
+- **GIVEN** the demo seed has run, and a staff user of the Phase 1 tenant is signed in
+- **WHEN** the demo seed runs again and the user lists products
+- **THEN** the list contains exactly one `PL`, version 1, with the same terms as before
+
+#### Scenario: Demo seed is refused in production
+
+- **GIVEN** the deployment is production
+- **WHEN** the demo seed runs
+- **THEN** it fails with an error saying it is refused in production, and no product is written
 
 ### Requirement: Product amounts, tenors, pricing and fee (LND-PC-002)
 
