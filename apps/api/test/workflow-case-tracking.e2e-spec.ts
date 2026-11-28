@@ -24,6 +24,7 @@ interface CaseBody {
   applicationId: string;
   displayName: string;
   stage: CaseStage;
+  submittedAt: string;
 }
 
 describe('workflow-case-tracking', () => {
@@ -288,7 +289,9 @@ describe('workflow-case-tracking', () => {
     const seeded = (res.body as CaseBody[]).filter((c) =>
       c.displayName.startsWith('Synthetic Applicant'),
     );
-    expect(seeded.map((c) => [c.displayName, c.stage])).toEqual(SEEDED);
+    expect(seeded.map((c) => [c.displayName, c.stage]).sort()).toEqual([...SEEDED].sort());
+    const times = seeded.map((c) => Date.parse(c.submittedAt));
+    expect(times).toEqual([...times].sort((x, y) => y - x));
   });
 
   it('Unknown status is refused', async () => {

@@ -1,7 +1,8 @@
 // Public surface of decisioning. Other modules import only from here (ADR-0001 R2).
 export { DecisioningModule } from './decisioning.module';
 export { DecisionsService } from './decisions.service';
-export type { DecisionRecord, Outcome } from './decision.entity';
+export { OUTCOMES, type DecisionRecord, type Outcome } from './decision.entity';
+export { CHECK_CATEGORIES, RULE_IDS, TRIGGER_CODES } from './evaluate';
 export type {
   CheckCategory,
   Checks,

@@ -1,0 +1,380 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import type { ReactNode } from 'react';
+import { PageHeader } from '@/components/page-header';
+import { StagePill } from '@/components/stage-pill';
+import { authed } from '@/lib/api';
+import type { components } from '@/lib/api-types';
+import { CHANNELS, peso, when } from '@/lib/format';
+import { requireRoute } from '@/lib/session';
+
+type Schemas = components['schemas'];
+type Case = Schemas['CaseDetailDto'];
+type Decision = Schemas['CaseDecisionDto'];
+
+const STAGES = [
+  'Submitted',
+  'Checks',
+  'Review',
+  'Approval',
+  'Offer',
+  'Documentation',
+  'Booking',
+  'Disbursed',
+];
+const STAGE_INDEX: Record<Exclude<Case['stage'], 'declined'>, number> = {
+  submitted: 0,
+  review: 2,
+  offer: 4,
+  documentation: 5,
+  booking: 6,
+  pending_checker: 6,
+  disbursed: 7,
+};
+
+const RULES: Record<Schemas['CaseRuleResultDto']['id'], string> = {
+  age: 'Applicant age within policy',
+  sanctions: 'No sanctions match',
+  default: 'No existing default',
+  debt_to_income: 'Debt-to-income within limit',
+  income_verified: 'Income verified',
+  income_mismatch: 'Declared income matches verified',
+  bureau_file: 'Bureau file sufficient to score',
+  fraud_identity: 'Fraud and identity checks clear',
+  auto_approval_limit: 'Within auto-approval limit',
+};
+
+const RESULTS: Record<
+  Schemas['CaseRuleResultDto']['result'],
+  [icon: string, label: string, tone: string]
+> = {
+  pass: ['✓', 'Passed', 'bg-green-050 text-green-700'],
+  fail: ['✕', 'Failed', 'bg-red-050 text-red-700'],
+  not_evaluated: ['–', 'Not evaluated', 'bg-slate-100 text-muted'],
+};
+
+const CHECKS: Record<Schemas['CaseCheckDto']['category'], string> = {
+  'credit-bureau': 'Credit bureau',
+  kyc: 'KYC',
+  aml: 'AML',
+  fraud: 'Fraud',
+  'income-verification': 'Income verification',
+};
+
+const MODES: Record<NonNullable<Schemas['CaseCheckDto']['providerMode']>, string> = {
+  simulated: 'Simulated',
+  sandbox: 'Sandbox',
+  live: 'Live',
+};
+
+const GRADES: Record<string, string> = {
+  A: 'bg-green-700',
+  B: 'bg-[#4f8f63]',
+  C: 'bg-gold-600',
+  D: 'bg-[#c4602f]',
+  E: 'bg-red-700',
+};
+
+// A ratio, not money (design 12); Intl formats the decimal string exactly.
+const percent = new Intl.NumberFormat('en-PH', { style: 'percent', maximumFractionDigits: 2 });
+
+const failedKnockouts = (d: Decision) =>
+  d.ruleResults.filter((r) => r.kind === 'knockout' && r.result === 'fail').map((r) => RULES[r.id]);
+
+export default async function CaseView({ params }: PageProps<'/case/[id]'>) {
+  await requireRoute('apps');
+  const { id } = await params;
+  const { data: c, response } = await (
+    await authed()
+  ).GET('/v1/cases/{id}', { params: { path: { id } } });
+  if (response.status === 404 || response.status === 400) notFound();
+  if (!c) throw new Error(`GET /v1/cases/{id} failed with ${response.status}`);
+  const d = c.decision;
+
+  return (
+    <>
+      <PageHeader
+        icon="file"
+        group={
+          <span className="font-semibold tracking-normal text-muted normal-case">
+            <Link href="/apps" className="hover:text-gold-700">
+              Applications
+            </Link>{' '}
+            / <span className="font-mono">{c.applicationId}</span>
+          </span>
+        }
+        title={c.displayName}
+        description={<Facts c={c} />}
+      />
+      <Stages stage={c.stage} />
+      {d && <Banner d={d} />}
+      <div className="grid items-start gap-3.5 lg:grid-cols-[minmax(0,1.65fr)_minmax(300px,1fr)]">
+        <div className="grid min-w-0 gap-3.5">
+          <Card title="Decision summary">
+            <Summary c={c} />
+          </Card>
+          {d && d.ruleResults.length > 0 && <Rules d={d} productCode={c.productCode} />}
+          {d && <Checks d={d} />}
+        </div>
+        <Card title="Activity history">
+          <ul>
+            {c.activity.toReversed().map((a, i) => (
+              <li
+                key={i}
+                className="relative pb-3 pl-[18px] text-[12.5px] before:absolute before:top-1.5 before:left-1 before:size-[7px] before:rounded-full before:bg-ink-700"
+              >
+                <b className="text-text-strong">{a.actor}</b> · {a.action}
+                <small className="block text-[11.5px] text-subtle">{when(a.occurredAt)}</small>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+    </>
+  );
+}
+
+function Facts({ c }: { c: Case }) {
+  return (
+    <span className="flex flex-wrap items-center gap-x-[18px] gap-y-1.5 text-[12.5px] text-muted">
+      <span>
+        <b className="text-text-strong">{c.productName}</b> · {peso(c.amount)} over {c.tenorMonths}{' '}
+        months
+      </span>
+      <span>{CHANNELS[c.channel]}</span>
+      <span>Submitted {when(c.submittedAt)}</span>
+      {c.application && (
+        <span className={c.application.coreCustomerId ? 'font-mono' : undefined}>
+          {c.application.coreCustomerId ?? 'New to bank'}
+        </span>
+      )}
+      <span>
+        Config {c.productCode} v{c.productVersion}
+      </span>
+      <StagePill stage={c.stage} />
+    </span>
+  );
+}
+
+function Stages({ stage }: { stage: Case['stage'] }) {
+  const steps: [label: string, state: 'done' | 'cur' | 'stop' | 'todo'][] =
+    stage === 'declined'
+      ? [
+          ['Submitted', 'done'],
+          ['Checks', 'done'],
+          ['Decision', 'done'],
+          ['Declined', 'stop'],
+        ]
+      : STAGES.map((s, i) => [
+          s,
+          i < STAGE_INDEX[stage] ? 'done' : i === STAGE_INDEX[stage] ? 'cur' : 'todo',
+        ]);
+  const tone = {
+    done: 'bg-slate-200 text-ink-700',
+    cur: 'bg-ink-800 text-white',
+    stop: 'bg-red-050 text-red-700',
+    todo: 'bg-slate-100 text-subtle',
+  };
+  return (
+    <ol aria-label="Stages" className="mb-4 flex gap-1 overflow-x-auto pb-0.5">
+      {steps.map(([label, state]) => (
+        <li
+          key={label}
+          aria-current={state === 'cur' || state === 'stop' ? 'step' : undefined}
+          className={`min-w-[92px] flex-1 rounded-lg px-2 py-[7px] text-[11px] font-semibold whitespace-nowrap ${tone[state]}`}
+        >
+          {label}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Banner({ d }: { d: Decision }) {
+  const knockouts = failedKnockouts(d);
+  const [tone, lead, rest] =
+    d.outcome === 'approved'
+      ? [
+          'border-green-100 bg-green-050 text-green-700',
+          'Auto-approved.',
+          `Score ${d.score} (${d.grade}) in the auto-approve band, all policy rules passed.`,
+        ]
+      : d.outcome === 'referred'
+        ? [
+            'border-border bg-slate-050 text-text-strong',
+            'Referred to human review.',
+            d.triggers.map((t) => t.detail).join('; '),
+          ]
+        : [
+            'border-red-100 bg-red-050 text-red-700',
+            'Auto-declined.',
+            knockouts.length
+              ? `${knockouts.join(', ')} failed. Borrower sees a plain-language decline without scores.`
+              : `Score ${d.score} (${d.grade}) is below the referral band.`,
+          ];
+  return (
+    <p className={`mb-3.5 rounded-md border px-4 py-[13px] text-[13.5px] ${tone}`}>
+      <b>{lead}</b> <span className="text-text">{rest}</span>
+    </p>
+  );
+}
+
+function Summary({ c }: { c: Case }) {
+  const d = c.decision;
+  if (!d)
+    return (
+      <p className="text-muted">
+        Not decided yet. The decision runs when the application is submitted.
+      </p>
+    );
+  if (d.score === null)
+    return (
+      <p className="text-muted">
+        {failedKnockouts(d).length
+          ? 'Not scored: a policy knockout ended the pipeline before scoring.'
+          : `Not scored. ${d.triggers.map((t) => t.detail).join('; ')}`}
+      </p>
+    );
+  const t = d.recommendedTerms;
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-3.5">
+        <span className="text-[34px] leading-none font-extrabold text-text-strong tabular-nums">
+          {d.score}
+        </span>
+        <span
+          className={`inline-grid size-[30px] place-items-center rounded-lg text-[14px] font-extrabold text-white ${GRADES[d.grade ?? ''] ?? 'bg-slate-500'}`}
+        >
+          {d.grade}
+        </span>
+        <dl className="ml-auto grid grid-cols-[auto_auto] gap-x-4 gap-y-1 text-[12.5px]">
+          <dt className="text-muted">Prob. of default</dt>
+          <dd>{d.probabilityOfDefault && percent.format(d.probabilityOfDefault as `${number}`)}</dd>
+          <dt className="text-muted">Model</dt>
+          <dd className="font-mono">{d.modelVersion}</dd>
+          <dt className="text-muted">Rule set</dt>
+          <dd className="font-mono">
+            {c.productCode} v{d.ruleSetVersion}
+          </dd>
+        </dl>
+      </div>
+      <p className="mt-[18px] mb-2 text-[11px] font-bold tracking-[.08em] text-muted uppercase">
+        Top reasons
+      </p>
+      {d.scoreReasons.map((r) => (
+        <span
+          key={r.code}
+          className={`mr-1 mb-1 inline-block rounded-xs border px-[7px] py-px text-[12px] ${
+            r.direction === 'positive'
+              ? 'border-green-100 bg-green-050 text-green-700'
+              : 'border-red-100 bg-red-050 text-red-700'
+          }`}
+        >
+          {r.direction === 'positive' ? '+' : '−'} {r.staffText}
+        </span>
+      ))}
+      {t && (
+        <p className="mt-3 rounded-[12px] border border-border bg-slate-050 px-3 py-[9px] text-[12.5px] text-ink-700">
+          Recommended:{' '}
+          <b className="text-text-strong">
+            {peso(t.amount)} over {t.tenorMonths} months at {t.annualRate}% a year
+          </b>
+        </p>
+      )}
+    </>
+  );
+}
+
+function Rules({ d, productCode }: { d: Decision; productCode: string }) {
+  return (
+    <Card title="Policy rule results" tag={`Rule set ${productCode} v${d.ruleSetVersion}`}>
+      <ul>
+        {d.ruleResults.map((r) => {
+          const [icon, label, tone] = RESULTS[r.result];
+          return (
+            <li
+              key={r.id}
+              className="flex items-center gap-2.5 border-t border-border-s py-2 text-[13px] first:border-0"
+            >
+              <span
+                aria-hidden="true"
+                className={`grid size-5 flex-none place-items-center rounded-full text-[11px] font-extrabold ${tone}`}
+              >
+                {icon}
+              </span>
+              <span className="sr-only">{label}:</span>
+              {RULES[r.id]}
+              <span className="ml-auto text-right font-mono text-[12px] font-semibold text-muted">
+                {r.value}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}
+
+function Checks({ d }: { d: Decision }) {
+  return (
+    <Card title="Checks" flush>
+      <table className="w-full text-left text-[13.5px]">
+        <thead className="border-b border-border text-[11.5px] font-bold tracking-[.06em] text-muted uppercase">
+          <tr>
+            {['Check', 'Mode', 'Result'].map((h) => (
+              <th key={h} className="px-4 py-2.5">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {d.checks.map((k) => (
+            <tr key={k.category} className="border-b border-border-s last:border-0">
+              <td className="px-4 py-3">{CHECKS[k.category]}</td>
+              <td className="px-4 py-3">
+                {k.providerMode && (
+                  <span
+                    className={`inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${
+                      k.providerMode === 'live'
+                        ? 'text-muted'
+                        : 'bg-gold-050 text-gold-700 shadow-[inset_0_0_0_1px_var(--color-gold-200)]'
+                    }`}
+                  >
+                    {MODES[k.providerMode]}
+                  </span>
+                )}
+              </td>
+              <td className="px-4 py-3">{k.result ?? `Unavailable (${k.unavailableReason})`}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Card>
+  );
+}
+
+function Card({
+  title,
+  tag,
+  flush,
+  children,
+}: {
+  title: string;
+  tag?: string;
+  flush?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      aria-label={title}
+      className="min-w-0 rounded-md border border-border bg-card shadow-card"
+    >
+      <div className="flex items-center justify-between gap-2.5 border-b border-border-s px-[18px] py-3.5">
+        <h2 className="text-[15px] font-bold">{title}</h2>
+        {tag && <span className="text-[11.5px] text-muted">{tag}</span>}
+      </div>
+      <div className={flush ? undefined : 'px-[18px] py-4'}>{children}</div>
+    </section>
+  );
+}

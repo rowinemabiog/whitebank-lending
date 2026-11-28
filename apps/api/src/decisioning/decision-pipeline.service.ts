@@ -194,6 +194,9 @@ export class DecisionPipeline implements OnModuleInit, BeforeApplicationShutdown
         triggers: ev.triggers,
         scoreReasons: score?.reasons ?? [],
         borrowerReasonCodes: ev.borrowerReasonCodes,
+        recommendedAmount: recommendedTerms?.amount ?? null,
+        recommendedTenorMonths: recommendedTerms?.tenorMonths ?? null,
+        recommendedAnnualRate: recommendedTerms?.annualRate ?? null,
       })
       .orIgnore()
       .returning('id')

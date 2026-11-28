@@ -38,6 +38,10 @@ export class RuleSet {
   'CHK_decision_records_rules_outcome',
   `rules_outcome IS NULL OR rules_outcome IN ${OUTCOME_LIST}`,
 )
+@Check(
+  'CHK_decision_records_recommended_terms',
+  `(recommended_amount IS NULL) = (recommended_tenor_months IS NULL) AND (recommended_amount IS NULL) = (recommended_annual_rate IS NULL)`,
+)
 export class DecisionRecord {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -99,6 +103,29 @@ export class DecisionRecord {
 
   @Column({ name: 'borrower_reason_codes', type: 'jsonb' })
   borrowerReasonCodes!: string[];
+
+  @Column({
+    name: 'recommended_amount',
+    type: 'numeric',
+    precision: 18,
+    scale: 2,
+    nullable: true,
+    transformer: numericTransformer,
+  })
+  recommendedAmount!: Decimal | null;
+
+  @Column({ name: 'recommended_tenor_months', type: 'int', nullable: true })
+  recommendedTenorMonths!: number | null;
+
+  @Column({
+    name: 'recommended_annual_rate',
+    type: 'numeric',
+    precision: 9,
+    scale: 6,
+    nullable: true,
+    transformer: numericTransformer,
+  })
+  recommendedAnnualRate!: Decimal | null;
 
   @Column({ name: 'decided_at', type: 'timestamptz', default: () => 'now()' })
   decidedAt!: Date;
