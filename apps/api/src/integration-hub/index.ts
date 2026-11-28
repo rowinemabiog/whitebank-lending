@@ -39,4 +39,18 @@ export {
   runIncomeVerificationConformance,
   type IncomeConformanceSubjects,
 } from './income-verification/income-verification.conformance';
+export {
+  EnvelopeNotFound,
+  EsignatureClient,
+  type Envelope,
+  type EnvelopeRequest,
+  type EsignDocument,
+  type EsignSigner,
+  type SignatureCertificate,
+  type SignedDocument,
+} from './esignature/esignature';
+export {
+  runEsignatureConformance,
+  type EsignatureSubjects,
+} from './esignature/esignature.conformance';
 export { ProviderUnavailable, type UnavailableReason } from './provider-unavailable';
