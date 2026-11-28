@@ -1,8 +1,8 @@
 import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { api, authed, SESSION_COOKIE } from './api';
-import { landingFor } from './nav';
+import { findRoute, landingFor } from './nav';
 
 export const getMe = cache(async () => {
   const { data, response } = await (await authed()).GET('/v1/me');
@@ -10,6 +10,14 @@ export const getMe = cache(async () => {
   if (!data) throw new Error(`GET /v1/me failed with ${response.status}`);
   return data;
 });
+
+export async function requireRoute(route: string) {
+  const item = findRoute(route);
+  if (!item) notFound();
+  const { roles } = await getMe();
+  if (!item.roles.some((r) => roles.includes(r))) redirect(`/${landingFor(roles)}`);
+  return item;
+}
 
 export async function signIn(formData: FormData) {
   'use server';

@@ -1,4 +1,5 @@
-import type { DataSource } from 'typeorm';
+import type { DataSource, EntityManager } from 'typeorm';
+import { CASE_ACTIONS, submittedAction, type CaseStage } from '../workflow';
 import dataSource from './data-source';
 
 const PHASE1_TENANT = '00000000-0000-4000-8000-000000000001';
@@ -33,7 +34,100 @@ export async function seedDemoData(db: DataSource): Promise<void> {
          ON CONFLICT DO NOTHING`,
         [PHASE1_TENANT, grade, rate],
       );
+    for (const c of DEMO_CASES) await seedCase(tx, c);
   });
+}
+
+const DISBURSED_PATH: CaseStage[] = [
+  'submitted',
+  'offer',
+  'documentation',
+  'booking',
+  'pending_checker',
+  'disbursed',
+];
+const DEMO_CASES = [
+  [
+    'c001',
+    'Synthetic Applicant One',
+    '150000.00',
+    24,
+    'mobile',
+    '2026-11-25T09:12:00+08:00',
+    ['submitted'],
+  ],
+  [
+    'c002',
+    'Synthetic Applicant Two',
+    '200000.00',
+    36,
+    'web',
+    '2026-11-25T08:40:00+08:00',
+    ['submitted', 'review'],
+  ],
+  [
+    'c003',
+    'Synthetic Applicant Three',
+    '80000.00',
+    12,
+    'mobile',
+    '2026-11-24T14:05:00+08:00',
+    ['submitted', 'offer'],
+  ],
+  [
+    'c004',
+    'Synthetic Applicant Four',
+    '50000.00',
+    12,
+    'web',
+    '2026-11-24T10:00:00+08:00',
+    ['submitted', 'declined'],
+  ],
+  [
+    'c005',
+    'Synthetic Applicant Five',
+    '120000.00',
+    24,
+    'branch',
+    '2026-11-23T15:00:00+08:00',
+    DISBURSED_PATH,
+  ],
+] as const;
+async function seedCase(
+  tx: EntityManager,
+  [suffix, name, amount, tenor, channel, submittedAt, stages]: (typeof DEMO_CASES)[number],
+) {
+  const [row] = (await tx.query(
+    `INSERT INTO "cases" ("tenant_id", "application_id", "display_name", "product_code", "product_version",
+       "amount", "tenor_months", "channel", "stage", "submitted_at")
+     VALUES ($1, $2, $3, 'PL', 1, $4, $5, $6, $7, $8)
+     ON CONFLICT ("tenant_id", "application_id") DO NOTHING RETURNING "id"`,
+    [
+      PHASE1_TENANT,
+      `00000000-0000-4000-8000-00000000${suffix}`,
+      name,
+      amount,
+      tenor,
+      channel,
+      stages.at(-1),
+      submittedAt,
+    ],
+  )) as { id: string }[];
+  if (!row) return;
+  for (const [i, stage] of stages.entries())
+    await tx.query(
+      `INSERT INTO "case_activity" ("tenant_id", "case_id", "actor", "action", "occurred_at", "stage_before", "stage_after")
+       VALUES ($1, $2, 'System', $3, $4::timestamptz + make_interval(mins => $5), $6, $7)`,
+      [
+        PHASE1_TENANT,
+        row.id,
+        i === 0 ? submittedAction(channel) : CASE_ACTIONS[stage as Exclude<CaseStage, 'submitted'>],
+        submittedAt,
+        i,
+        stages[i - 1] ?? null,
+        stage,
+      ],
+    );
 }
 
 if (require.main === module) {

@@ -10,6 +10,7 @@ import { IntakeModule } from './intake';
 import { IntegrationHubModule } from './integration-hub';
 import { PlatformModule } from './platform';
 import { ProductsModule } from './products';
+import { WorkflowModule } from './workflow';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { ProductsModule } from './products';
     ProductsModule,
     AiScoringModule,
     IntakeModule,
+    WorkflowModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

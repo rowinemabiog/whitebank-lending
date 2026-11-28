@@ -61,7 +61,7 @@ Grill answers (#15), each with its reason:
 
 `case_activity`:
 
-- `id` (uuid primary key) and `tenant_id` (uuid, not null);
+- `id` (bigint identity primary key, never exposed: activity is ordered by `occurred_at`, then `id`, so two entries in the same millisecond keep insertion order) and `tenant_id` (uuid, not null);
 - `case_id`, where (`case_id`, `tenant_id`) is a foreign key to `cases(id, tenant_id)` (backed by a unique constraint on that pair), `ON DELETE CASCADE`. This is the same tenant-safe pattern as `loan_product_rates`;
 - `actor` (text), `action` (text), `occurred_at` (timestamptz);
 - `stage_before` (text, nullable) and `stage_after` (text), both CHECKed against the stages;
@@ -85,15 +85,16 @@ Stages are stored as snake case (`pending_checker`), the same in the API. The st
 
 ### Event handling
 
-- `CasesService.onModuleInit` subscribes to the seven events with subscriber names `workflow.cases`.
+- `CasesService.onModuleInit` subscribes to the six events other than `ScreeningMatchFound`, as subscriber `workflow.cases`.
 - **Order.** The bus emits in publish order, but async handlers can interleave: a `DecisionMade` could be handled before the `ApplicationSubmitted` insert commits, and would then be dropped. Every handler call therefore goes through one promise chain in the service: `this.queue = this.queue.then(() => handle(e))`. Its result goes back to the bus, which logs failures, and the chain swallows them so one failure doesn't block the next event. A `ponytail:` comment names the ceiling: one global queue, upgraded to a queue per application if throughput matters.
+- **Shutdown.** `beforeApplicationShutdown` returns the queue, so in-flight transitions finish before TypeORM closes the connection in `onApplicationShutdown`.
 - **Create:** in one transaction, `INSERT … ON CONFLICT (tenant_id, application_id) DO NOTHING RETURNING id`. Only if a row comes back, insert the creation activity.
 - **Transition:** in one transaction, `SELECT … FOR UPDATE` the case by (`event.tenantId`, `applicationId`). If it is missing or its stage is not in `from`, log `Logger('workflow').warn(\`event ${id} ${name} ignored: case ${stage ?? 'not found'}\`)`and stop. Otherwise update`stage`and`updated_at`, and insert the activity with stage before and after.
 - The tenant always comes from `event.tenantId`, never from the payload (ADR-0005 R1).
 
 ### HTTP
 
-- `@Controller({ path: 'cases', version: '1' })` with `@Roles('branch', 'officer', 'approver')`. Compliance gets GET through ADR-0006 R4.
+- `@Controller('cases')` (version 1 through the global default, as the other controllers do) with `@Roles('branch', 'officer', 'approver')`. Compliance gets GET through ADR-0006 R4.
 - `ListCasesQuery { @IsOptional() @IsIn(['open','closed','all']) status?: 'open'|'closed'|'all' }`.
 - `CaseDto`: `id`, `applicationId`, `displayName`, `productCode`, `productVersion`, `productName`, `amount` (decimal string), `tenorMonths`, `channel`, `stage`, `submittedAt`, `updatedAt`. `CaseDetailDto` extends it with `activity: CaseActivityDto[]`, where `CaseActivityDto` has `actor`, `action`, `occurredAt`, `stageBefore` (nullable) and `stageAfter`.
 - `GET /v1/cases/{id}` takes `ParseUUIDPipe`, which gives a 400 for a malformed id. Unknown ids and other tenants' cases get a `NotFoundException`.
@@ -101,7 +102,7 @@ Stages are stored as snake case (`pending_checker`), the same in the API. The st
 
 ### Staff screen
 
-- `app/(shell)/apps/page.tsx`: a server component. It does the same role check as `[route]/page.tsx` and redirects to the landing page. It reads `searchParams.status` (default `open`), calls `authed().GET('/v1/cases', { params: { query: { status } } })`, and renders `PageHeader` (group Applications, title All applications, the prototype description), `Tabs` and a plain `<table>`.
+- `app/(shell)/apps/page.tsx`: a server component. It does the role check through `requireRoute('apps')`, a helper in `lib/session.ts` that holds the check `[route]/page.tsx` had, and which that page now uses as well. It reads `searchParams.status` (default `open`), calls `authed().GET('/v1/cases', { params: { query: { status } } })`, and renders `PageHeader` (group Applications, title All applications, the prototype description), `Tabs` and a plain `<table>`.
 - `loading.tsx` re-exports `../loading`, as `[route]` does.
 - Amount: `Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', maximumFractionDigits: 0 })` on the decimal **string**, so money never becomes a JS `number` (ADR-0003 R2). Submitted: `Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })`.
 - Channel labels: `mobile` is Mobile app, `web` is Web app, `branch` is Branch, `email_file` is Email or file.
@@ -109,7 +110,7 @@ Stages are stored as snake case (`pending_checker`), the same in the API. The st
 
 ### Demo seed
 
-These five cases go into the Phase 1 tenant, each with a fixed application id, so the seed can run again. Each case and its activity rows are inserted in one CTE (`WITH c AS (INSERT … ON CONFLICT DO NOTHING RETURNING id) INSERT INTO case_activity … FROM c`):
+These five cases go into the Phase 1 tenant, each with a fixed application id, so the seed can run again. In the seed's one transaction, each case is inserted with `ON CONFLICT DO NOTHING RETURNING id`, and its activity rows are inserted only when a row comes back. The action text comes from the workflow module's `index.ts` (`CASE_ACTIONS`, `submittedAction`), so seed and events cannot drift:
 
 | Display name              | Stage     | Product | Amount    | Tenor | Channel | Submitted (+08:00) |
 | ------------------------- | --------- | ------- | --------- | ----- | ------- | ------------------ |
