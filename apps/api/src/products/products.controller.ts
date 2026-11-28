@@ -1,7 +1,14 @@
 import { Controller, Get, NotFoundException, Param } from '@nestjs/common';
 import { ApiNotFoundResponse, ApiOkResponse, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { formatMoney, type Decimal } from '../common/money';
-import { CurrentStaff, Roles, STAFF_ROLES, type StaffPrincipal } from '../platform';
+import {
+  CurrentChannel,
+  CurrentStaff,
+  STAFF_ROLES,
+  StaffOrChannel,
+  type ChannelPrincipal,
+  type StaffPrincipal,
+} from '../platform';
 import {
   ProductsService,
   RISK_GRADES,
@@ -30,8 +37,12 @@ export class ProductDto {
   @ApiProperty({ example: 'Personal loan' })
   name!: string;
 
-  @ApiProperty({ example: 'SIM-PL', description: 'Core banking product this product references' })
-  coreProductCode!: string;
+  @ApiProperty({
+    required: false,
+    example: 'SIM-PL',
+    description: 'Core banking product this product references. Staff callers only.',
+  })
+  coreProductCode?: string;
 
   @ApiProperty({ example: '20000.00', description: 'Minimum amount, a decimal string' })
   minAmount!: string;
@@ -49,13 +60,19 @@ export class ProductDto {
   fee!: string;
 
   @ApiProperty({
+    required: false,
     example: '300000.00',
-    description: 'Amounts above this are not auto-approved, a decimal string',
+    description: 'Amounts above this are not auto-approved, a decimal string. Staff callers only.',
   })
-  autoApprovalLimit!: string;
+  autoApprovalLimit?: string;
 
-  @ApiProperty({ enum: ['off', 'shadow', 'live'], example: 'live' })
-  automation!: 'off' | 'shadow' | 'live';
+  @ApiProperty({
+    required: false,
+    enum: ['off', 'shadow', 'live'],
+    example: 'live',
+    description: 'Staff callers only.',
+  })
+  automation?: 'off' | 'shadow' | 'live';
 
   @ApiProperty({ type: [ProductRateDto], description: 'One rate per risk grade, A to E' })
   rates!: ProductRateDto[];
@@ -63,7 +80,7 @@ export class ProductDto {
 
 const formatRateKeepingPrecision = (d: Decimal) => d.toFixed(Math.max(2, d.decimalPlaces()));
 
-const toDto = (p: ProductTerms): ProductDto => ({
+const toStaffDto = (p: ProductTerms): ProductDto => ({
   ...p,
   minAmount: formatMoney(p.minAmount),
   maxAmount: formatMoney(p.maxAmount),
@@ -75,27 +92,42 @@ const toDto = (p: ProductTerms): ProductDto => ({
   })),
 });
 
+// Channel callers get borrower terms only: the decisioning fields stay inside the bank.
+const toChannelDto = (p: ProductTerms): ProductDto => {
+  const dto = toStaffDto(p);
+  delete dto.coreProductCode;
+  delete dto.autoApprovalLimit;
+  delete dto.automation;
+  return dto;
+};
+
 @ApiTags('products')
-@Roles(...STAFF_ROLES)
 @Controller('products')
 export class ProductsController {
   constructor(private readonly products: ProductsService) {}
 
   @Get()
+  @StaffOrChannel(...STAFF_ROLES)
   @ApiOkResponse({ type: [ProductDto], description: 'Latest published version of each product' })
-  async list(@CurrentStaff() staff: StaffPrincipal): Promise<ProductDto[]> {
-    return (await this.products.list(staff.tenantId)).map(toDto);
+  async list(
+    @CurrentStaff() staff: StaffPrincipal | undefined,
+    @CurrentChannel() channel: ChannelPrincipal | undefined,
+  ): Promise<ProductDto[]> {
+    const toDto = staff ? toStaffDto : toChannelDto;
+    return (await this.products.list((staff ?? channel)!.tenantId)).map(toDto);
   }
 
   @Get(':code')
+  @StaffOrChannel(...STAFF_ROLES)
   @ApiOkResponse({ type: ProductDto, description: 'Latest published version of the product' })
   @ApiNotFoundResponse({ description: 'The tenant has no product with this code' })
   async get(
     @Param('code') code: string,
-    @CurrentStaff() staff: StaffPrincipal,
+    @CurrentStaff() staff: StaffPrincipal | undefined,
+    @CurrentChannel() channel: ChannelPrincipal | undefined,
   ): Promise<ProductDto> {
-    const product = await this.products.getPublished(staff.tenantId, code);
+    const product = await this.products.getPublished((staff ?? channel)!.tenantId, code);
     if (!product) throw new NotFoundException('Product not found');
-    return toDto(product);
+    return staff ? toStaffDto(product) : toChannelDto(product);
   }
 }

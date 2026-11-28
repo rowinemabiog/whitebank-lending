@@ -19,14 +19,15 @@
 
 ### Files
 
-| File                                               | Change                                                                                                                                                                             |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api/src/platform/auth.ts`                    | `StaffOrChannel(...roles)` decorator; guard branch for shared routes; doc comments on `CurrentStaff`/`CurrentChannel` say each is `undefined` for the other kind on a shared route |
-| `apps/api/src/platform/index.ts`                   | Exports `StaffOrChannel`                                                                                                                                                           |
-| `apps/api/src/products/products.controller.ts`     | `@StaffOrChannel(...STAFF_ROLES)` replaces `@Roles(...STAFF_ROLES)`; handlers take both principals; channel responses drop the three decisioning fields                            |
-| `apps/api/openapi.json`                            | Regenerated                                                                                                                                                                        |
-| `apps/api/test/products-loan-products.e2e-spec.ts` | One test per new Scenario                                                                                                                                                          |
-| `docs/adr/0007-channel-client-credentials.md`      | R4 amended; Status gets `Amended 2026-11-28 (#34)`                                                                                                                                 |
+| File                                               | Change                                                                                                                                                                                                                                                          |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api/src/platform/auth.ts`                    | `StaffOrChannel(...roles)` decorator; guard branch for shared routes; doc comments on `CurrentStaff`/`CurrentChannel` say each is `undefined` for the other kind on a shared route                                                                              |
+| `apps/api/src/platform/index.ts`                   | Exports `StaffOrChannel`                                                                                                                                                                                                                                        |
+| `apps/api/src/products/products.controller.ts`     | `@StaffOrChannel(...STAFF_ROLES)` on each of the two GET handlers replaces the class-level `@Roles(...STAFF_ROLES)`, so a write route added later is not shared by accident; handlers take both principals; channel responses drop the three decisioning fields |
+| `apps/api/openapi.json`                            | Regenerated                                                                                                                                                                                                                                                     |
+| `apps/api/test/products-loan-products.e2e-spec.ts` | One test per new Scenario                                                                                                                                                                                                                                       |
+| `docs/adr/0007-channel-client-credentials.md`      | R4 amended; Status gets `Amended 2026-11-28 (#34)`                                                                                                                                                                                                              |
+| `docs/adr/0006-simulated-staff-identity.md`        | R3 covers shared routes; Status gets `Amended 2026-11-28 (#34)`                                                                                                                                                                                                 |
 
 ### Decorator
 
@@ -38,13 +39,13 @@ The channel metadata is now `true` (from `@Channel()`) or `'shared'`. When it is
 
 1. Look up the channel token by hash, as today. If it is found, check `X-Customer-Ref` (400), set `req.channel` and allow the request.
 2. Not found and the route is channel-only: same as today (a staff session gives 403, otherwise 401).
-3. Not found and the route is shared: fall through to the staff path unchanged (session lookup, then the roles check). There the "is it a channel token?" lookup misses again, so an unknown token still gets 401.
+3. Not found and the route is shared: fall through to the staff path unchanged (session lookup, then the roles check). There the "is it a channel token?" lookup is skipped (it already missed), so an unknown token gets 401.
 
 A shared route never reaches the 403-for-wrong-kind branch for a valid token, because both kinds are right.
 
 ### Controller
 
-Both handlers take `@CurrentStaff() staff: StaffPrincipal | undefined` and `@CurrentChannel() channel: ChannelPrincipal | undefined`. The tenant is `staff?.tenantId ?? channel!.tenantId`. For a channel caller, the DTO is built as today, then `coreProductCode`, `automation` and `autoApprovalLimit` are removed by destructuring. In `ProductDto` those three fields become `@ApiProperty({ required: false, description: '... Staff callers only.' })`. No second DTO class: the shape is the same minus three optional fields.
+Both handlers take `@CurrentStaff() staff: StaffPrincipal | undefined` and `@CurrentChannel() channel: ChannelPrincipal | undefined`. The tenant is `staff?.tenantId ?? channel!.tenantId`. For a channel caller, the DTO is built as today, then `coreProductCode`, `automation` and `autoApprovalLimit` are deleted from it. In `ProductDto` those three fields become `@ApiProperty({ required: false, description: '... Staff callers only.' })`. No second DTO class: the shape is the same minus three optional fields.
 
 ### Tests
 
