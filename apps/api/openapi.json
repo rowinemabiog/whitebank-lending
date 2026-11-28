@@ -637,6 +637,150 @@
           "cases"
         ]
       }
+    },
+    "/v1/applications/{id}/offer": {
+      "get": {
+        "operationId": "OffersController_get_v1",
+        "parameters": [
+          {
+            "name": "X-Customer-Ref",
+            "in": "header",
+            "description": "The borrower's customer reference: 1-64 letters, digits, - or _",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The offer and its disclosure figures",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "X-Customer-Ref is missing or malformed"
+          },
+          "401": {
+            "description": "Missing, invalid or expired token"
+          },
+          "403": {
+            "description": "The token is a staff token"
+          },
+          "404": {
+            "description": "No offer: not approved, or not this tenant's and this borrower's application"
+          },
+          "422": {
+            "description": "Core banking does not know the product"
+          },
+          "503": {
+            "description": "Core banking cannot quote the offer yet"
+          }
+        },
+        "security": [
+          {
+            "channel": []
+          }
+        ],
+        "tags": [
+          "offers"
+        ]
+      }
+    },
+    "/v1/applications/{id}/offer/acceptance": {
+      "post": {
+        "operationId": "OffersController_accept_v1",
+        "parameters": [
+          {
+            "name": "X-Customer-Ref",
+            "in": "header",
+            "description": "The borrower's customer reference: 1-64 letters, digits, - or _",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptOfferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Already accepted; the first acceptance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferAcceptanceDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The acceptance, now recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferAcceptanceDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body, or X-Customer-Ref missing or malformed"
+          },
+          "401": {
+            "description": "Missing, invalid or expired token"
+          },
+          "403": {
+            "description": "The token is a staff token"
+          },
+          "404": {
+            "description": "No offer for this tenant, borrower and application"
+          },
+          "422": {
+            "description": "Disclosure not acknowledged, not the offer's disclosure version, or core banking does not know the product"
+          },
+          "503": {
+            "description": "Core banking cannot quote the offer yet"
+          }
+        },
+        "security": [
+          {
+            "channel": []
+          }
+        ],
+        "tags": [
+          "offers"
+        ]
+      }
     }
   },
   "info": {
@@ -1564,6 +1708,169 @@
           "submittedAt",
           "updatedAt",
           "activity"
+        ]
+      },
+      "OfferAcceptanceDto": {
+        "type": "object",
+        "properties": {
+          "acceptedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the system recorded the acceptance"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "mobile",
+              "web"
+            ],
+            "example": "mobile"
+          },
+          "disclosureVersion": {
+            "type": "string",
+            "example": "TIL-PH-2026.1"
+          }
+        },
+        "required": [
+          "acceptedAt",
+          "channel",
+          "disclosureVersion"
+        ]
+      },
+      "OfferDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "applicationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "accepted"
+            ],
+            "example": "pending"
+          },
+          "providerMode": {
+            "type": "string",
+            "enum": [
+              "simulated",
+              "sandbox",
+              "live"
+            ],
+            "example": "simulated",
+            "description": "Core provider mode that quoted the figures; anything but live is not real"
+          },
+          "amount": {
+            "type": "string",
+            "example": "150000.00",
+            "description": "A decimal string"
+          },
+          "tenorMonths": {
+            "type": "integer",
+            "example": 24
+          },
+          "annualRate": {
+            "type": "string",
+            "example": "14.40",
+            "description": "Nominal percent a year, a decimal string"
+          },
+          "installment": {
+            "type": "string",
+            "example": "8050.00",
+            "description": "Regular monthly installment from core"
+          },
+          "totalInterest": {
+            "type": "string",
+            "example": "43200.00"
+          },
+          "fee": {
+            "type": "string",
+            "example": "1500.00",
+            "description": "The product version's fixed fee"
+          },
+          "totalCostOfCredit": {
+            "type": "string",
+            "example": "44700.00",
+            "description": "Total interest plus the fee"
+          },
+          "totalRepayable": {
+            "type": "string",
+            "example": "193200.00",
+            "description": "Principal plus total interest, from core"
+          },
+          "eir": {
+            "type": "string",
+            "example": "28.81",
+            "description": "Core's effective interest rate, percent a year; it does not include the fee"
+          },
+          "disclosureVersion": {
+            "type": "string",
+            "example": "TIL-PH-2026.1"
+          },
+          "offeredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "acceptance": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OfferAcceptanceDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "applicationId",
+          "status",
+          "providerMode",
+          "amount",
+          "tenorMonths",
+          "annualRate",
+          "installment",
+          "totalInterest",
+          "fee",
+          "totalCostOfCredit",
+          "totalRepayable",
+          "eir",
+          "disclosureVersion",
+          "offeredAt",
+          "acceptance"
+        ]
+      },
+      "AcceptOfferDto": {
+        "type": "object",
+        "properties": {
+          "acknowledged": {
+            "type": "boolean",
+            "example": true,
+            "description": "Must be true: the borrower acknowledged the disclosure statement"
+          },
+          "disclosureVersion": {
+            "type": "string",
+            "example": "TIL-PH-2026.1",
+            "description": "The offer's disclosure version the borrower was shown"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "mobile",
+              "web"
+            ],
+            "example": "mobile"
+          }
+        },
+        "required": [
+          "disclosureVersion",
+          "channel"
         ]
       }
     }

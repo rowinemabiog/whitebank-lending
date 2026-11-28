@@ -1,6 +1,6 @@
 # ADR-0003: Core boundary and money
 
-Status: Accepted (2026-11-28)
+Status: Accepted (2026-11-28). Amended 2026-11-28 (#20): R1 allows an offer's disclosure snapshot.
 
 ## Context
 
@@ -8,7 +8,7 @@ Principle P2: WhiteBank Lending owns the application and decision; WhiteBank cor
 
 ## Decision
 
-- R1: Lending never stores balances, repayment schedules, accruals or transactions as a system of record. Quotes and offers come from the core calculation API; post-booking views read from core (or a read-only cache with a timestamp).
+- R1: Lending never stores balances, repayment schedules, accruals or transactions as a system of record. Quotes and offers come from the core calculation API; post-booking views read from core (or a read-only cache with a timestamp). An offer stores the quote's summary figures (installment, total interest, total repayable, EIR) as a snapshot of what was disclosed; that snapshot is not a system of record, and the schedule is never stored.
 - R2: Money is `numeric` in PostgreSQL and `Decimal` (`decimal.js`) in TypeScript. Never JavaScript `number` or `float` for amounts or rates.
 
 ## Consequences
