@@ -18,7 +18,7 @@ rules:
     - Name every new dependency and why no existing one covers it.
   specs:
     - Spec folders are flat and module-prefixed, e.g. openspec/specs/intake-duplicate-detection/.
-    - Every requirement is a "### Requirement:" block whose title ends with its PRD ID in parentheses, e.g. "### Requirement: Duplicate detection (LND-INT-005)".
+    - 'Every requirement is a "### Requirement:" block whose title ends with its PRD ID in parentheses, e.g. "### Requirement: Duplicate detection (LND-INT-005)".'
     - Every requirement has at least one "#### Scenario:" written as GIVEN / WHEN / THEN.
     - Specs describe observable behavior, never implementation.
     - Any tenant-scoped behavior has a Scenario proving another tenant's data is not visible or affected.
