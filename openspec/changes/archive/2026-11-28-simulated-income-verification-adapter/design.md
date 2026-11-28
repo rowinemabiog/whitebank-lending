@@ -40,24 +40,20 @@ export abstract class IncomeVerificationClient {
 ### Personas (`simulated/personas.ts`)
 
 ```ts
-export interface IncomeBehaviour {
-  delayMs?: number;
-  fail?: 'outage' | 'timeout' | 'malformed';
-  record?: {
-    ratioOfDeclared: string;
-    source: IncomeSource;
-    employer: string;
-    monthsOfHistory: number;
-  };
-}
+income?: Behaviour<{
+  ratioOfDeclared: string;
+  source: IncomeSource;
+  employer: string;
+  monthsOfHistory: number;
+}>;
 ```
 
-`Persona` gains `income?: IncomeBehaviour`.
+`Persona` gains this `income` block, on the shared `Behaviour<R>` (`delayMs`, `fail`, `result`) that #12 added for KYC, AML and fraud.
 
 | Ref                                            | Income block                                                                                                                   |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `SYN-F1-PRIME`                                 | `{ delayMs: 120, record: { ratioOfDeclared: '1', source: 'payroll', employer: 'Lumen Health Systems', monthsOfHistory: 24 } }` |
-| `SYN-INCOME-MISMATCH` (new)                    | `{ record: { ratioOfDeclared: '0.75', source: 'employer', employer: 'Meridian Logistics Inc.', monthsOfHistory: 18 } }`        |
+| `SYN-F1-PRIME`                                 | `{ delayMs: 120, result: { ratioOfDeclared: '1', source: 'payroll', employer: 'Lumen Health Systems', monthsOfHistory: 24 } }` |
+| `SYN-INCOME-MISMATCH` (new)                    | `{ result: { ratioOfDeclared: '0.75', source: 'employer', employer: 'Meridian Logistics Inc.', monthsOfHistory: 18 } }`        |
 | `SYN-NO-INCOME-RECORD` (new)                   | none                                                                                                                           |
 | `SYN-OUTAGE` / `SYN-TIMEOUT` / `SYN-MALFORMED` | `{ fail: 'outage' }` / `{ fail: 'timeout' }` / `{ fail: 'malformed' }`                                                         |
 

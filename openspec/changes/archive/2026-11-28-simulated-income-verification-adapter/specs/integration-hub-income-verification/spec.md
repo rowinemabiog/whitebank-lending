@@ -77,7 +77,7 @@ The income verification provider mode SHALL come from deployment configuration a
 
 #### Scenario: Production requires an income verification provider mode
 
-- **GIVEN** the environment is production, and the core banking and credit bureau provider modes are set
+- **GIVEN** the environment is production, and every other provider mode is set
 - **WHEN** the API starts with no income verification provider mode configured
 - **THEN** startup fails with an error saying the income verification provider mode must be set
 
