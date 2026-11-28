@@ -204,6 +204,7 @@ export class DecisionPipeline implements OnModuleInit, BeforeApplicationShutdown
     if (aml?.outcome === 'match')
       this.bus.publish('ScreeningMatchFound', tenantId, {
         applicationId,
+        displayName: p.displayName,
         screeningResultId: id,
         listType: 'sanctions', // the AML contract has no list type yet
         matches: aml.matches.map(({ listName, summary }) => ({ listName, summary })),

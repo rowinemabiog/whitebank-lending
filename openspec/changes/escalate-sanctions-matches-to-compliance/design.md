@@ -33,20 +33,20 @@ Grill answers (#25), each with its reason:
 
 ### Files
 
-| File                                                       | Holds                                                                                   |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `apps/api/src/common/events.ts`                            | `ScreeningMatchFound.displayName`                                                       |
-| `apps/api/src/decisioning/decision-pipeline.service.ts`    | Publishes `displayName: p.displayName`                                                  |
-| `apps/api/src/compliance/aml-escalation.entity.ts`         | `AmlEscalation`, `AML_ESCALATION_STATUSES`, `AmlEscalationStatus`                       |
-| `apps/api/src/compliance/aml-escalations.service.ts`       | The `ScreeningMatchFound` subscription, `list(tenantId)`, `review(tenantId, staff, id)` |
-| `apps/api/src/compliance/aml-escalations.controller.ts`    | The two routes and their DTOs                                                           |
-| `apps/api/src/compliance/compliance.module.ts`, `index.ts` | `ComplianceModule`; public surface is the module only                                   |
-| `apps/api/src/db/migrations/<ts>-CreateAmlEscalations.ts`  | Generated; schema only                                                                  |
-| `apps/api/src/db/seed.ts`                                  | The two demo escalations                                                                |
-| `apps/api/test/compliance-aml-escalations.e2e-spec.ts`     | API Scenarios                                                                           |
-| `apps/api/test/decisioning-decision-pipeline.e2e-spec.ts`  | The modified sanctions Scenario's `displayName` assertion                               |
-| `apps/staff/app/(shell)/aml/page.tsx`, `loading.tsx`       | The screen and its review server action                                                 |
-| `apps/staff/e2e/compliance-aml-escalations.spec.ts`        | Screen Scenarios                                                                        |
+| File                                                       | Holds                                                                         |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `apps/api/src/common/events.ts`                            | `ScreeningMatchFound.displayName`                                             |
+| `apps/api/src/decisioning/decision-pipeline.service.ts`    | Publishes `displayName: p.displayName`                                        |
+| `apps/api/src/compliance/aml-escalation.entity.ts`         | `AmlEscalation`, `AML_ESCALATION_STATUSES`, `AmlEscalationStatus`             |
+| `apps/api/src/compliance/aml-escalations.service.ts`       | The `ScreeningMatchFound` subscription, `list(tenantId)`, `review(staff, id)` |
+| `apps/api/src/compliance/aml-escalations.controller.ts`    | The two routes and their DTOs                                                 |
+| `apps/api/src/compliance/compliance.module.ts`, `index.ts` | `ComplianceModule`; public surface is the module only                         |
+| `apps/api/src/db/migrations/<ts>-CreateAmlEscalations.ts`  | Generated; schema only                                                        |
+| `apps/api/src/db/seed.ts`                                  | The two demo escalations                                                      |
+| `apps/api/test/compliance-aml-escalations.e2e-spec.ts`     | API Scenarios                                                                 |
+| `apps/api/test/decisioning-decision-pipeline.e2e-spec.ts`  | The modified sanctions Scenario's `displayName` assertion                     |
+| `apps/staff/app/(shell)/aml/page.tsx`, `loading.tsx`       | The screen and its review server action                                       |
+| `apps/staff/e2e/compliance-aml-escalations.spec.ts`        | Screen Scenarios                                                              |
 
 ### Table
 
@@ -73,7 +73,7 @@ Grill answers (#25), each with its reason:
 - `@Controller('compliance/aml-escalations')`, version 1 by default, `@Roles('compliance')` on the class.
 - `AmlEscalationDto`: `id`, `applicationId`, `displayName`, `listType` (enum), `matches` (`AmlMatchDto[]`: `listName`, `summary`), `status` (enum, described as "exported means exported to the AML system, simulated"), `openedAt`, `reviewedBy` (nullable), `reviewedAt` (nullable).
 - `GET /` returns `AmlEscalationDto[]`, newest `opened_at` first.
-- `POST /:id/review` takes `ParseUUIDPipe` (400 for a malformed id) and `@HttpCode(200)`. It runs one statement: `UPDATE … SET status = 'exported', reviewed_by_user_id, reviewed_by, reviewed_at = now() WHERE id AND tenant_id AND status = 'open' RETURNING *`. A row back → 200 with it. No row → `existsBy({ tenantId, id })` decides 409 (`ConflictException('Escalation already reviewed')`) or 404 (`NotFoundException('Escalation not found')`). The conditional update makes two concurrent reviews safe: one wins, the other gets 409.
+- `POST /:id/review` takes `ParseUUIDPipe` (400 for a malformed id) and `@HttpCode(200)`. It runs one conditional statement: `UPDATE … SET status = 'exported', reviewed_by_user_id, reviewed_by, reviewed_at = now() WHERE id AND tenant_id AND status = 'open'`. A row updated → 200 with the re-read row (an exported row never changes again, so the re-read cannot race). No row → `existsBy({ tenantId, id })` decides 409 (`ConflictException('Escalation already reviewed')`) or 404 (`NotFoundException('Escalation not found')`). The conditional update makes two concurrent reviews safe: one wins, the other gets 409.
 
 ### Staff screen
 

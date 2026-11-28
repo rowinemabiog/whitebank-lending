@@ -781,6 +781,91 @@
           "offers"
         ]
       }
+    },
+    "/v1/compliance/aml-escalations": {
+      "get": {
+        "operationId": "AmlEscalationsController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The tenant's AML escalations, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AmlEscalationDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid staff token\n\nMissing, invalid, expired or signed-out token"
+          },
+          "403": {
+            "description": "The user does not have the compliance role\n\nThe signed-in user holds no role this route allows"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "compliance"
+        ]
+      }
+    },
+    "/v1/compliance/aml-escalations/{id}/review": {
+      "post": {
+        "operationId": "AmlEscalationsController_review_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reviewed and exported to the bank's AML system (simulated)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AmlEscalationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "id is not a UUID"
+          },
+          "401": {
+            "description": "No valid staff token\n\nMissing, invalid, expired or signed-out token"
+          },
+          "403": {
+            "description": "The user does not have the compliance role\n\nThe signed-in user holds no role this route allows"
+          },
+          "404": {
+            "description": "The tenant has no escalation with this id"
+          },
+          "409": {
+            "description": "The escalation is already reviewed"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "compliance"
+        ]
+      }
     }
   },
   "info": {
@@ -1871,6 +1956,90 @@
         "required": [
           "disclosureVersion",
           "channel"
+        ]
+      },
+      "AmlMatchDto": {
+        "type": "object",
+        "properties": {
+          "listName": {
+            "type": "string",
+            "example": "OFAC SDN (simulated)"
+          },
+          "summary": {
+            "type": "string",
+            "example": "94% name match (synthetic)"
+          }
+        },
+        "required": [
+          "listName",
+          "summary"
+        ]
+      },
+      "AmlEscalationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "applicationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string",
+            "example": "Synthetic Applicant Six"
+          },
+          "listType": {
+            "type": "string",
+            "enum": [
+              "sanctions",
+              "pep",
+              "watchlist"
+            ],
+            "example": "sanctions"
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AmlMatchDto"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "exported"
+            ],
+            "example": "open",
+            "description": "exported: reviewed and exported to the bank's AML system (simulated)"
+          },
+          "openedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reviewedBy": {
+            "type": "string",
+            "nullable": true,
+            "example": "compliance",
+            "description": "Reviewer's username; null while open"
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "applicationId",
+          "displayName",
+          "listType",
+          "matches",
+          "status",
+          "openedAt",
+          "reviewedBy",
+          "reviewedAt"
         ]
       }
     }
