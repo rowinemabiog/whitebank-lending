@@ -28,6 +28,7 @@ export interface DomainEvents {
     readonly applicationId: string;
     readonly screeningResultId: string;
     readonly listType: 'sanctions' | 'pep' | 'watchlist';
+    readonly matches: readonly { readonly listName: string; readonly summary: string }[];
   };
   DecisionMade: {
     readonly applicationId: string;

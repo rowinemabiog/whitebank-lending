@@ -30,7 +30,7 @@ The system SHALL label every income verification result, verified or unverified,
 
 - **GIVEN** no income verification provider mode is configured, outside production
 - **WHEN** a module asks to verify income for `SYN-F1-PRIME` with declared monthly income 78000.00
-- **THEN** the result is verified, labelled `simulated`, with verified monthly income 78000.00 from `payroll`, employer `Lumen Health Systems` and 24 months of history
+- **THEN** the result is verified, labelled `simulated`, with verified monthly income 78000.00 from `payroll`, employer `Lumen Health Systems` and 72 months of history
 
 ### Requirement: Simulated income personas (LND-IH-007)
 

@@ -115,7 +115,7 @@ describe('integration-hub-income-verification', () => {
       verifiedMonthlyIncome: '78000.00',
       source: 'payroll',
       employer: 'Lumen Health Systems',
-      monthsOfHistory: 24,
+      monthsOfHistory: 72,
     });
   });
 
