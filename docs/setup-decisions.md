@@ -32,7 +32,7 @@ Everything else follows the guide: NestJS 11, TypeScript 5, TypeORM 0.3, class-v
 | 4   | **No seeded specs**; the first archived changes create them                                                                                           | PRD specs would have no code behind them and fail `/spec-review`           |
 | 5   | **Every spec Requirement cites its PRD ID** (`Requirement: Duplicate detection (LND-INT-005)`); `config.yaml` rule, enforced by the proposal-verifier | Traceability and Phase 1 coverage tracking; cheap now, painful to backfill |
 | 6   | **PRD lives at `docs/prd/whitebank-lending-prd.md`**, listed in AGENTS.md as a plain path (no `@` import). Precedence: specs > ADRs > PRD             | 75KB; `@` imports load into every session (guide lesson #1)                |
-| 7   | **GitHub under the White Cloak work org**                                                                                                             | Confidential client work; org branch protection and Actions                |
+| 7   | **GitHub: private repo under the work account `rowinemabiog`** (not the `whitecloakph` org): `rowinemabiog/whitebank-lending`                         | Changed after the session at the user's request                            |
 
 ### Round 2: structure and conventions
 
@@ -99,7 +99,7 @@ Everything else follows the guide: NestJS 11, TypeScript 5, TypeORM 0.3, class-v
 
 ## Next steps
 
-1. Create the repo under the work org; corepack + pnpm 10; turbo + typescript as root dev deps.
+1. Create the repo (`rowinemabiog/whitebank-lending`, private); corepack + pnpm 10; turbo + typescript as root dev deps.
 2. Scaffold `apps/api` (Nest 11, `/v1/health`, Swagger, problem+json filter, TypeORM + migrations) and `apps/staff` (Next 16, a page calling health).
 3. `docker-compose.yml` with Postgres 17; `.env.example`.
 4. Copy this PRD to `docs/prd/`; write ADRs 0001–0004.
