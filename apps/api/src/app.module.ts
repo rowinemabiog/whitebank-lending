@@ -11,6 +11,7 @@ import { IntakeModule } from './intake';
 import { IntegrationHubModule } from './integration-hub';
 import { PlatformModule } from './platform';
 import { ProductsModule } from './products';
+import { SelfServiceModule } from './self-service';
 import { WorkflowModule } from './workflow';
 
 @Module({
@@ -26,6 +27,7 @@ import { WorkflowModule } from './workflow';
     IntakeModule,
     WorkflowModule,
     DecisioningModule,
+    SelfServiceModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

@@ -2,7 +2,7 @@
 
 ### Requirement: An approval becomes an offer with core-quoted disclosure figures (LND-SS-002)
 
-On `DecisionMade` with outcome `approved` and recommended terms, the system SHALL store one offer for the application in the event's tenant. The offer SHALL use the recommended amount, tenor and annual rate exactly as published, and the fee of the application's pinned product version. Its installment, total interest, total repayable and effective interest rate SHALL be the figures core banking quotes for the pinned product version's core product at those terms, labelled with the quote's provider mode. Its total cost of credit SHALL be the total interest plus the fee. `GET /v1/applications/{id}/offer` SHALL return the offer to the borrower who submitted the application, with every amount and rate as a decimal string, the disclosure version `TIL-PH-2026.1`, status `pending` and no acceptance.
+On `DecisionMade` `approved` with recommended terms, the system SHALL store one offer at those terms with the pinned product version's fee. Its installment, total interest, total repayable and effective interest rate SHALL be core's quote for the version's core product, labelled with the provider mode; total cost of credit SHALL be interest plus fee. `GET /v1/applications/{id}/offer` SHALL return it to the application's borrower, status `pending`, disclosure version `TIL-PH-2026.1`.
 
 #### Scenario: F1 approval gets an offer with core's exact figures
 
