@@ -1,3 +1,5 @@
+import type { IncomeSource } from '../income-verification/income-verification';
+
 export interface BureauBehaviour {
   delayMs?: number;
   fail?: 'outage' | 'timeout' | 'malformed';
@@ -25,6 +27,12 @@ export interface Persona {
     riskLevel: 'low' | 'medium' | 'high';
     signals: { code: string; description: string }[];
   }>;
+  income?: Behaviour<{
+    ratioOfDeclared: string;
+    source: IncomeSource;
+    employer: string;
+    monthsOfHistory: number;
+  }>;
 }
 
 export const PERSONAS: Record<string, Persona> = {
@@ -47,6 +55,15 @@ export const PERSONAS: Record<string, Persona> = {
     kyc: { delayMs: 100, result: { outcome: 'pass', liveness: 'pass', reasons: [] } },
     aml: { delayMs: 50, result: { outcome: 'clear' } },
     fraud: { delayMs: 50, result: { riskLevel: 'low', signals: [] } },
+    income: {
+      delayMs: 120,
+      result: {
+        ratioOfDeclared: '1',
+        source: 'payroll',
+        employer: 'Lumen Health Systems',
+        monthsOfHistory: 24,
+      },
+    },
   },
   'SYN-F6-SANCTIONS': {
     label: 'F6 sanctions hit (the hit is the AML adapter’s; the bureau file is ordinary)',
@@ -98,12 +115,25 @@ export const PERSONAS: Record<string, Persona> = {
       result: { outcome: 'fail', liveness: 'fail', reasons: ['face-mismatch', 'liveness-failed'] },
     },
   },
+  'SYN-INCOME-MISMATCH': {
+    label: 'Verified income more than 15% below declared',
+    income: {
+      result: {
+        ratioOfDeclared: '0.75',
+        source: 'employer',
+        employer: 'Meridian Logistics Inc.',
+        monthsOfHistory: 18,
+      },
+    },
+  },
+  'SYN-NO-INCOME-RECORD': { label: 'No income or employment record' },
   'SYN-OUTAGE': {
     label: 'Provider outage',
     bureau: { fail: 'outage' },
     kyc: { fail: 'outage' },
     aml: { fail: 'outage' },
     fraud: { fail: 'outage' },
+    income: { fail: 'outage' },
   },
   'SYN-TIMEOUT': {
     label: 'Provider never answers',
@@ -111,6 +141,7 @@ export const PERSONAS: Record<string, Persona> = {
     kyc: { fail: 'timeout' },
     aml: { fail: 'timeout' },
     fraud: { fail: 'timeout' },
+    income: { fail: 'timeout' },
   },
   'SYN-MALFORMED': {
     label: 'Provider replies off-contract',
@@ -118,5 +149,6 @@ export const PERSONAS: Record<string, Persona> = {
     kyc: { fail: 'malformed' },
     aml: { fail: 'malformed' },
     fraud: { fail: 'malformed' },
+    income: { fail: 'malformed' },
   },
 };

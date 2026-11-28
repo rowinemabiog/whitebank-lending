@@ -29,4 +29,14 @@ export {
   type FraudSignal,
 } from './fraud/fraud';
 export { runFraudConformance, type FraudSubjects } from './fraud/fraud.conformance';
+export {
+  IncomeVerificationClient,
+  type IncomeInquiry,
+  type IncomeSource,
+  type IncomeVerification,
+} from './income-verification/income-verification';
+export {
+  runIncomeVerificationConformance,
+  type IncomeConformanceSubjects,
+} from './income-verification/income-verification.conformance';
 export { ProviderUnavailable, type UnavailableReason } from './provider-unavailable';
