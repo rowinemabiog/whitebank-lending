@@ -14,6 +14,7 @@ Read the relevant spec before changing behavior. Non-trivial changes need `opens
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | API feature (PRD module)         | `apps/api/src/<module>/` — one Nest module per PRD module, kebab case (ADR-0001)                                     |
 | Shared code (money, events)      | `apps/api/src/common/` — plain helpers any module may import; the only Nest module here is the global `EventsModule` |
+| Provider adapter (new category)  | `apps/api/src/integration-hub/<category>/`, following `docs/integration-hub.md`                                      |
 | Entity                           | `apps/api/src/<module>/*.entity.ts` (always has `tenant_id`, ADR-0002)                                               |
 | Migration                        | `apps/api/src/db/migrations/` via `pnpm --filter @whitebank-lending/api migration:generate src/db/migrations/<Name>` |
 | App wiring, global pipes/filters | `apps/api/src/app.module.ts`, `apps/api/src/configure-app.ts`                                                        |

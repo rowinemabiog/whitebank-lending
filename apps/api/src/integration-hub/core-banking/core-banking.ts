@@ -1,7 +1,8 @@
 import { ServiceUnavailableException, UnprocessableEntityException } from '@nestjs/common';
 import type { Decimal } from '../../common/money';
+import type { ProviderMode } from '../provider-mode';
 
-export type ProviderMode = 'simulated' | 'sandbox' | 'live';
+export type { ProviderMode };
 
 export interface QuoteLine {
   period: number;

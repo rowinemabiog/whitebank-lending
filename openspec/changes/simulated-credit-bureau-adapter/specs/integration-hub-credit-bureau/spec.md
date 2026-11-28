@@ -96,7 +96,7 @@ The credit bureau provider mode SHALL come from deployment configuration and be 
 
 ### Requirement: Bureau conformance suite (LND-IH-009)
 
-The system SHALL provide one conformance suite for credit bureau providers. Given a provider and the references it answers as a hit, a thin file and a no-hit, the suite SHALL report every way the provider breaks the report contract, the mode label or the no-hit rule. A provider SHALL pass it before it can be enabled.
+The system SHALL provide one conformance suite for credit bureau providers. Given a provider and the references it answers as a hit, a thin file and a no-hit, the suite SHALL report every way the provider breaks the report contract, the mode label or the no-hit rule. A provider SHALL pass it in the automated test suite before it can be enabled.
 
 #### Scenario: Conformance suite passes the simulator and fails a broken provider
 

@@ -28,8 +28,8 @@ There's no timeout, no reply check, no persona file and no conformance suite. Sc
 
 | File (under `apps/api/src/integration-hub/`) | Holds                                                                                                                                            |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `provider-mode.ts`                           | `ProviderMode` (moved here from `core-banking.ts`, which re-exports it), `resolveMode(envVar, label)` and `timeoutMs(envVar)`                    |
-| `provider-unavailable.ts`                    | `ProviderUnavailable` and `withTimeout(promise, ms, category)`                                                                                   |
+| `provider-mode.ts`                           | `ProviderMode` (moved here from `core-banking.ts`, which re-exports it), `resolveMode(envVar)` and `timeoutMs(envVar)`                           |
+| `provider-unavailable.ts`                    | `ProviderUnavailable` and `withTimeout(work, ms, category)` (`work` is a thunk returning the provider's promise)                                 |
 | `simulated/personas.ts`                      | `PERSONAS`: synthetic persona records keyed by ref, each with `label` and optional per-category blocks (`bureau?`)                               |
 | `credit-bureau/credit-bureau.ts`             | `CreditBureauClient` (abstract class, DI token), `BureauInquiry`, `CreditReport`, `ActiveLoan` and `isCreditReport` (the runtime contract check) |
 | `credit-bureau/simulated-credit-bureau.ts`   | `SimulatedCreditBureau`: reads the persona's `bureau` block                                                                                      |
@@ -113,7 +113,7 @@ Amounts in the file are strings that the simulator turns into `Decimal`, so the 
 
 ### Guard: one wrapper the module always applies
 
-`GuardedCreditBureau extends CreditBureauClient` takes `(inner, ms)`. Its `pull` is: `withTimeout(inner.pull(q), ms, 'credit-bureau')` → `isCreditReport(result) ? result : throw new ProviderUnavailable('credit-bureau', 'malformed')`. Inside `withTimeout`:
+`GuardedCreditBureau extends CreditBureauClient` takes `(inner, ms)`. Its `pull` is: `withTimeout(() => inner.pull(q), ms, 'credit-bureau')` → `isCreditReport(result) ? result : throw new ProviderUnavailable('credit-bureau', 'malformed')`. Inside `withTimeout`:
 
 - a `ProviderUnavailable` passes through unchanged;
 - any other rejection becomes `ProviderUnavailable(category, 'outage')`;
@@ -122,7 +122,7 @@ Amounts in the file are strings that the simulator turns into `Decimal`, so the 
 
 So every provider, including future sandbox and live ones, gets timeout and malformed protection without writing it. The simulator is never injected unwrapped.
 
-### `isCreditReport`: a hand-written type guard
+### `reportProblems` and `isCreditReport`: a hand-written contract check
 
 The guard checks that:
 
@@ -132,7 +132,7 @@ The guard checks that:
 - `worstDelinquencyDays` is a non-negative integer;
 - `activeLoans` is an array whose items have a non-empty string `productType`, and both amounts are `Decimal` instances that are finite, ≥ 0 and have at most 2 decimal places.
 
-It is about 25 lines and needs no dependency. The conformance suite reuses it.
+`reportProblems(value)` returns one message per broken field; `isCreditReport` is `reportProblems(value).length === 0`. It is about 25 lines and needs no dependency. The conformance suite reuses `reportProblems` so its failures name each field.
 
 ### `ProviderUnavailable`
 
@@ -149,9 +149,9 @@ class ProviderUnavailable extends ServiceUnavailableException {
 
 It is a 503 problem details if it ever reaches HTTP, with no filter change (ADR-0004 R2). Callers fall back with `instanceof ProviderUnavailable`. `CoreUnavailable` stays as it is.
 
-### Provider mode: shared `resolveMode(envVar, label)`
+### Provider mode: shared `resolveMode(envVar)`
 
-`resolveMode` holds the four rules, in the same order and with the same messages as #5, parameterised by the env var name and the label:
+`resolveMode` holds the four rules, in the same order and with the same messages as #5, parameterised by the env var name:
 
 1. Unset in production: "`<ENV>` must be set in production".
 2. Unknown value: "`<ENV>` must be one of simulated, sandbox, live".
@@ -164,7 +164,7 @@ Each category factory then throws "`<ENV>`: no `<mode>` `<label>` provider yet" 
 
 - unset gives 5000;
 - otherwise the value must match `^[1-9]\d*$`;
-- anything else throws "CREDIT_BUREAU_TIMEOUT_MS must be a positive whole number of milliseconds".
+- anything else, or a value above 2147483647 (Node fires longer timers after 1 ms), throws "CREDIT_BUREAU_TIMEOUT_MS must be a positive whole number of milliseconds, at most 2147483647".
 
 ### Provider arrays, one per category
 
@@ -175,7 +175,7 @@ export const creditBureauProviders = [
   {
     provide: CreditBureauClient,
     useFactory: () => {
-      const mode = resolveMode('CREDIT_BUREAU_MODE', 'credit bureau');
+      const mode = resolveMode('CREDIT_BUREAU_MODE');
       const ms = timeoutMs('CREDIT_BUREAU_TIMEOUT_MS');
       if (mode !== 'simulated')
         throw new Error(`CREDIT_BUREAU_MODE: no ${mode} credit bureau provider yet`);
