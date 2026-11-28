@@ -838,6 +838,125 @@
         ]
       }
     },
+    "/v1/applications/{id}/signature": {
+      "post": {
+        "operationId": "SignatureController_sign_v1",
+        "parameters": [
+          {
+            "name": "X-Customer-Ref",
+            "in": "header",
+            "description": "The borrower's customer reference: 1-64 letters, digits, - or _",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Already signed; the same certificate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignatureCertificateDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Signed; the certificate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignatureCertificateDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "X-Customer-Ref missing or malformed"
+          },
+          "401": {
+            "description": "Missing, invalid or expired token"
+          },
+          "403": {
+            "description": "The token is a staff token"
+          },
+          "404": {
+            "description": "Not this tenant's and this borrower's application"
+          },
+          "409": {
+            "description": "The offer is not accepted yet"
+          },
+          "503": {
+            "description": "Core banking or e-signature is unavailable"
+          }
+        },
+        "security": [
+          {
+            "channel": []
+          }
+        ],
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/v1/cases/{id}/documents": {
+      "get": {
+        "operationId": "CaseDocumentsController_list_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDocumentsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "id is not a UUID"
+          },
+          "401": {
+            "description": "Missing, invalid, expired or signed-out token"
+          },
+          "403": {
+            "description": "The signed-in user holds no role this route allows"
+          },
+          "404": {
+            "description": "The tenant has no case with this id"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "cases"
+        ]
+      }
+    },
     "/v1/compliance/aml-escalations": {
       "get": {
         "operationId": "AmlEscalationsController_list_v1",
@@ -2455,6 +2574,164 @@
           "message",
           "nextAction",
           "reasons"
+        ]
+      },
+      "SignedDocumentDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "loan-agreement.html"
+          },
+          "sha256": {
+            "type": "string",
+            "example": "a3f1…",
+            "description": "SHA-256 of the signed content, 64 hex characters"
+          }
+        },
+        "required": [
+          "name",
+          "sha256"
+        ]
+      },
+      "SignatureCertificateDto": {
+        "type": "object",
+        "properties": {
+          "envelopeId": {
+            "type": "string",
+            "example": "b6d1c2e0-0000-4000-8000-000000000000"
+          },
+          "signerRef": {
+            "type": "string",
+            "example": "SYN-F1-PRIME"
+          },
+          "signedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "providerMode": {
+            "type": "string",
+            "enum": [
+              "simulated",
+              "sandbox",
+              "live"
+            ],
+            "example": "simulated",
+            "description": "E-signature provider mode; anything but live is not a real signature"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SignedDocumentDto"
+            }
+          }
+        },
+        "required": [
+          "envelopeId",
+          "signerRef",
+          "signedAt",
+          "providerMode",
+          "documents"
+        ]
+      },
+      "CaseDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "loan_agreement",
+              "disclosure_statement",
+              "promissory_note"
+            ],
+            "example": "loan_agreement"
+          },
+          "name": {
+            "type": "string",
+            "example": "loan-agreement.html"
+          },
+          "templateVersion": {
+            "type": "string",
+            "example": "loan-agreement@1"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "generated",
+              "sent",
+              "signed"
+            ],
+            "example": "sent",
+            "description": "generated; sent for signature; signed once the certificate is stored"
+          },
+          "providerMode": {
+            "type": "string",
+            "enum": [
+              "simulated",
+              "sandbox",
+              "live"
+            ],
+            "example": "simulated",
+            "description": "Mode of the core quote the document was built from; anything but live is not real"
+          },
+          "sha256": {
+            "type": "string",
+            "description": "SHA-256 of the stored content, 64 hex characters"
+          },
+          "verified": {
+            "type": "boolean",
+            "description": "True when the content's SHA-256, recomputed now, equals the stored hash and, once signed, the certificate's"
+          },
+          "generatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "content": {
+            "type": "string",
+            "description": "The HTML document"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "templateVersion",
+          "status",
+          "providerMode",
+          "sha256",
+          "verified",
+          "generatedAt",
+          "content"
+        ]
+      },
+      "CaseDocumentsDto": {
+        "type": "object",
+        "properties": {
+          "documents": {
+            "description": "Loan agreement, disclosure statement, promissory note; empty before generation",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaseDocumentDto"
+            }
+          },
+          "certificate": {
+            "nullable": true,
+            "description": "Null until the borrower signs",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SignatureCertificateDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "documents",
+          "certificate"
         ]
       },
       "AmlMatchDto": {

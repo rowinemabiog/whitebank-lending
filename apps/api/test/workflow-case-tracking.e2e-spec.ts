@@ -17,6 +17,7 @@ const SEEDED = [
   ['Synthetic Applicant Three', 'offer'],
   ['Synthetic Applicant Four', 'declined'],
   ['Synthetic Applicant Five', 'disbursed'],
+  ['Synthetic Applicant Eleven', 'booking'],
 ];
 
 interface CaseBody {
@@ -216,6 +217,25 @@ describe('workflow-case-tracking', () => {
     expect(closed.body.map((c: CaseBody) => c.applicationId)).toEqual([applicationId]);
   });
 
+  it('A signature on a case still in offer moves it to booking', async () => {
+    const applicationId = await submit(tenantA);
+    decide(tenantA, applicationId, 'approved');
+    await waitForStage(tenantA, applicationId, 'offer');
+    bus.publish('AgreementSigned', tenantA, { applicationId, agreementId: 'a' });
+    await waitForStage(tenantA, applicationId, 'booking');
+    const c = (await caseOf(tenantA, applicationId))!;
+    const [last] = await db.getRepository(CaseActivity).find({
+      where: { tenantId: tenantA, caseId: c.id },
+      order: { occurredAt: 'DESC', id: 'DESC' },
+      take: 1,
+    });
+    expect(last).toMatchObject({
+      action: 'Agreement signed',
+      stageBefore: 'offer',
+      stageAfter: 'booking',
+    });
+  });
+
   it('An out-of-order event changes nothing', async () => {
     const applicationId = await submit(tenantA);
     const warn = warnings();
@@ -272,11 +292,12 @@ describe('workflow-case-tracking', () => {
   it('Open list excludes closed cases', async () => {
     const res = await get('/v1/cases', await signIn('officer'));
     expect(res.status).toBe(200);
-    expect(names(res.body)).toEqual(
+    expect((res.body as CaseBody[]).map((c) => [c.displayName, c.stage])).toEqual(
       expect.arrayContaining([
-        'Synthetic Applicant One',
-        'Synthetic Applicant Two',
-        'Synthetic Applicant Three',
+        ['Synthetic Applicant One', 'submitted'],
+        ['Synthetic Applicant Two', 'review'],
+        ['Synthetic Applicant Three', 'offer'],
+        ['Synthetic Applicant Eleven', 'booking'],
       ]),
     );
     for (const c of res.body as CaseBody[])

@@ -11,6 +11,8 @@ import { requireRoute } from '@/lib/session';
 type Schemas = components['schemas'];
 type Case = Schemas['CaseDetailDto'];
 type Decision = Schemas['CaseDecisionDto'];
+type Documents = Schemas['CaseDocumentsDto'];
+type Doc = Schemas['CaseDocumentDto'];
 
 const STAGES = [
   'Submitted',
@@ -67,6 +69,20 @@ const MODES: Record<NonNullable<Schemas['CaseCheckDto']['providerMode']>, string
   live: 'Live',
 };
 
+const KINDS: Record<Doc['kind'], string> = {
+  loan_agreement: 'Loan agreement',
+  disclosure_statement: 'Disclosure statement',
+  promissory_note: 'Promissory note',
+};
+
+const PILL = 'inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold whitespace-nowrap';
+const OK = 'bg-green-050 text-green-700 shadow-[inset_0_0_0_1px_var(--color-green-100)]';
+const STATUSES: Record<Doc['status'], [label: string, tone: string]> = {
+  generated: ['Generated', 'bg-slate-100 text-ink-700'],
+  sent: ['Sent for signature', 'bg-blue-050 text-blue-700'],
+  signed: ['Signed', OK],
+};
+
 const GRADES: Record<string, string> = {
   A: 'bg-green-700',
   B: 'bg-[#4f8f63]',
@@ -84,11 +100,16 @@ const failedKnockouts = (d: Decision) =>
 export default async function CaseView({ params }: PageProps<'/case/[id]'>) {
   await requireRoute('apps');
   const { id } = await params;
-  const { data: c, response } = await (
-    await authed()
-  ).GET('/v1/cases/{id}', { params: { path: { id } } });
+  const api = await authed();
+  const path = { params: { path: { id } } };
+  const [{ data: c, response }, docs] = await Promise.all([
+    api.GET('/v1/cases/{id}', path),
+    api.GET('/v1/cases/{id}/documents', path),
+  ]);
   if (response.status === 404 || response.status === 400) notFound();
   if (!c) throw new Error(`GET /v1/cases/{id} failed with ${response.status}`);
+  if (!docs.data)
+    throw new Error(`GET /v1/cases/{id}/documents failed with ${docs.response.status}`);
   const d = c.decision;
 
   return (
@@ -116,19 +137,22 @@ export default async function CaseView({ params }: PageProps<'/case/[id]'>) {
           {d && d.ruleResults.length > 0 && <Rules d={d} productCode={c.productCode} />}
           {d && <Checks d={d} />}
         </div>
-        <Card title="Activity history">
-          <ul>
-            {c.activity.toReversed().map((a, i) => (
-              <li
-                key={i}
-                className="relative pb-3 pl-[18px] text-[12.5px] before:absolute before:top-1.5 before:left-1 before:size-[7px] before:rounded-full before:bg-ink-700"
-              >
-                <b className="text-text-strong">{a.actor}</b> · {a.action}
-                <small className="block text-[11.5px] text-subtle">{when(a.occurredAt)}</small>
-              </li>
-            ))}
-          </ul>
-        </Card>
+        <div className="grid min-w-0 gap-3.5">
+          <DocumentsCard docs={docs.data} />
+          <Card title="Activity history">
+            <ul>
+              {c.activity.toReversed().map((a, i) => (
+                <li
+                  key={i}
+                  className="relative pb-3 pl-[18px] text-[12.5px] before:absolute before:top-1.5 before:left-1 before:size-[7px] before:rounded-full before:bg-ink-700"
+                >
+                  <b className="text-text-strong">{a.actor}</b> · {a.action}
+                  <small className="block text-[11.5px] text-subtle">{when(a.occurredAt)}</small>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </div>
       </div>
     </>
   );
@@ -332,24 +356,85 @@ function Checks({ d }: { d: Decision }) {
           {d.checks.map((k) => (
             <tr key={k.category} className="border-b border-border-s last:border-0">
               <td className="px-4 py-3">{CHECKS[k.category]}</td>
-              <td className="px-4 py-3">
-                {k.providerMode && (
-                  <span
-                    className={`inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${
-                      k.providerMode === 'live'
-                        ? 'text-muted'
-                        : 'bg-gold-050 text-gold-700 shadow-[inset_0_0_0_1px_var(--color-gold-200)]'
-                    }`}
-                  >
-                    {MODES[k.providerMode]}
-                  </span>
-                )}
-              </td>
+              <td className="px-4 py-3">{k.providerMode && <ModeBadge mode={k.providerMode} />}</td>
               <td className="px-4 py-3">{k.result ?? `Unavailable (${k.unavailableReason})`}</td>
             </tr>
           ))}
         </tbody>
       </table>
+    </Card>
+  );
+}
+
+function ModeBadge({ mode }: { mode: keyof typeof MODES }) {
+  return (
+    <span
+      className={`${PILL} ${
+        mode === 'live'
+          ? 'text-muted'
+          : 'bg-gold-050 text-gold-700 shadow-[inset_0_0_0_1px_var(--color-gold-200)]'
+      }`}
+    >
+      {MODES[mode]}
+    </span>
+  );
+}
+
+function DocumentsCard({ docs: { documents, certificate } }: { docs: Documents }) {
+  return (
+    <Card title="Documents">
+      {documents.length === 0 ? (
+        <p className="text-muted">No documents yet.</p>
+      ) : (
+        <>
+          <ul>
+            {documents.map((d) => {
+              const [label, tone] =
+                d.status === 'signed' && d.kind === 'disclosure_statement'
+                  ? ['Acknowledged', OK]
+                  : STATUSES[d.status];
+              return (
+                <li
+                  key={d.id}
+                  className="flex items-center gap-2.5 border-t border-border-s py-2 text-[13px] first:border-0"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="grid h-8 w-7 flex-none place-items-center rounded-[5px] bg-lav font-mono text-[9px] font-bold text-ink-700"
+                  >
+                    HTML
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    {KINDS[d.kind]}
+                    <small className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-subtle">
+                      <span className="font-mono">{d.name}</span>
+                      <span className="font-mono">{d.sha256.slice(0, 12)}</span>
+                      {d.verified ? (
+                        <span className="font-bold text-green-700">
+                          <span aria-hidden="true">✓</span>
+                          <span className="sr-only">Hash verified</span>
+                        </span>
+                      ) : (
+                        <span className={`${PILL} bg-red-050 text-red-700`}>Hash mismatch</span>
+                      )}
+                    </small>
+                  </div>
+                  <div className="flex flex-none flex-col items-end gap-1">
+                    <span className={`${PILL} ${tone}`}>{label}</span>
+                    <ModeBadge mode={d.providerMode} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {certificate && (
+            <p className="mt-2 border-t border-border-s pt-2.5 text-[12px] text-muted">
+              Signed {when(certificate.signedAt)} · Envelope{' '}
+              <span className="font-mono break-all">{certificate.envelopeId}</span>
+            </p>
+          )}
+        </>
+      )}
     </Card>
   );
 }
