@@ -1,3 +1,4 @@
+import type { CoreCustomer } from '../core-banking/core-banking';
 import type { IncomeSource } from '../income-verification/income-verification';
 
 export interface BureauBehaviour {
@@ -18,6 +19,7 @@ export interface Behaviour<R> {
 
 export interface Persona {
   label: string;
+  core?: Omit<CoreCustomer, 'providerMode' | 'cif'>;
   bureau?: BureauBehaviour;
   kyc?: Behaviour<{ outcome: 'pass' | 'fail'; liveness: 'pass' | 'fail'; reasons: string[] }>;
   aml?: Behaviour<
@@ -39,6 +41,15 @@ export interface Persona {
 export const PERSONAS: Record<string, Persona> = {
   'SYN-F1-PRIME': {
     label: 'F1 prime borrower, auto-approved personal loan',
+    core: {
+      fullName: 'Synthetic Prime Borrower',
+      birthDate: '1988-04-12',
+      kycStatus: 'verified',
+      depositAccounts: [
+        { accountRef: 'SYN-ACCT-F1-0001', type: 'savings' },
+        { accountRef: 'SYN-ACCT-F1-0002', type: 'current' },
+      ],
+    },
     bureau: {
       delayMs: 150,
       report: {

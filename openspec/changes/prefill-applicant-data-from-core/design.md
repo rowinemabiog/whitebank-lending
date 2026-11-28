@@ -65,12 +65,12 @@ Why `null` rather than an exception: intake maps "unknown" to 404 on the prefill
 
 `applications` gains:
 
-| Column | Type | Constraint |
-| --- | --- | --- |
-| `core_customer_id` | `text NULL` | |
-| `core_kyc_status` | `text NULL` | `CHK_applications_core_kyc_status`: `core_kyc_status IN ('verified','expired','none')` |
-| `core_provider_mode` | `text NULL` | `CHK_applications_core_provider_mode`: `core_provider_mode IN ('simulated','sandbox','live')` |
-| `fields_from_core` | `text[] NOT NULL DEFAULT '{}'` | `CHK_applications_fields_from_core`: `fields_from_core <@ ARRAY['fullName','birthDate','disbursementAccountRef']::text[]` |
+| Column               | Type                           | Constraint                                                                                                                |
+| -------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `core_customer_id`   | `text NULL`                    |                                                                                                                           |
+| `core_kyc_status`    | `text NULL`                    | `CHK_applications_core_kyc_status`: `core_kyc_status IN ('verified','expired','none')`                                    |
+| `core_provider_mode` | `text NULL`                    | `CHK_applications_core_provider_mode`: `core_provider_mode IN ('simulated','sandbox','live')`                             |
+| `fields_from_core`   | `text[] NOT NULL DEFAULT '{}'` | `CHK_applications_fields_from_core`: `fields_from_core <@ ARRAY['fullName','birthDate','disbursementAccountRef']::text[]` |
 
 `CHK_applications_core_link`: `(core_customer_id IS NULL) = (core_kyc_status IS NULL) AND (core_customer_id IS NULL) = (core_provider_mode IS NULL) AND (core_customer_id IS NOT NULL OR fields_from_core = '{}')`.
 
