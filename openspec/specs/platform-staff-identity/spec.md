@@ -36,11 +36,11 @@ Until the WhiteBank backoffice identity module is integrated, the system SHALL l
 
 ### Requirement: Simulated user list (LND-PLT-001)
 
-The system SHALL list, without sign-in, the users that simulated sign-in accepts, each with username, display name and title, under the same identity-mode and production conditions as simulated sign-in, and SHALL refuse the list with 403 problem details otherwise. The nine prototype personas SHALL be seeded for the Phase 1 tenant.
+The system SHALL list, without sign-in, the users that simulated sign-in accepts, each with username, display name and title, under the same identity-mode and production conditions as simulated sign-in, and SHALL refuse the list with 403 problem details otherwise. The nine prototype personas SHALL be created for the Phase 1 tenant by the demo seed (see "Demo personas come from the demo seed only").
 
 #### Scenario: Seeded personas are listed
 
-- **GIVEN** the identity mode is simulated and the deployment is not production
+- **GIVEN** the demo seed has run, the identity mode is simulated and the deployment is not production
 - **WHEN** a client lists the simulated users
 - **THEN** the response is 200 and includes `branch`, `officer`, `approver`, `ops`, `opssup`, `collections`, `risk`, `compliance` and `admin`, each with a display name and title
 
@@ -151,3 +151,25 @@ The system SHALL scope every tenant-owned read and write on a staff route to the
 - **GIVEN** this tenant has a holiday on Monday 2026-03-09, and a user of another tenant whose 2026 holidays do not include that date is signed in
 - **WHEN** the client asks for the business day 1 day after Friday 2026-03-06
 - **THEN** the response is 200 with date 2026-03-09
+
+### Requirement: Demo personas come from the demo seed only (LND-PLT-001)
+
+Database migrations SHALL create no staff users and no tenants. On a database that already holds them, migrations SHALL remove the nine prototype personas and the Phase 1 tenant, and SHALL leave every other tenant and staff user unchanged. The demo seed SHALL create the Phase 1 tenant (`Kalinaw Bank`) and the nine prototype personas, SHALL be safe to run again, and SHALL refuse to run in production without writing anything.
+
+#### Scenario: Migrations alone create no personas or tenant
+
+- **GIVEN** an empty database
+- **WHEN** every migration runs and the demo seed does not
+- **THEN** the database holds no staff users and no tenants
+
+#### Scenario: Removing demo personas leaves other tenants unchanged
+
+- **GIVEN** a database holding the nine prototype personas, the Phase 1 tenant, and another tenant with one staff user
+- **WHEN** the migration that removes demo data runs
+- **THEN** the nine personas and the Phase 1 tenant are gone, and the other tenant and its staff user remain
+
+#### Scenario: Demo seed in production writes no personas or tenant
+
+- **GIVEN** the deployment is production
+- **WHEN** the demo seed runs
+- **THEN** it fails, and the number of staff users and tenants is unchanged
