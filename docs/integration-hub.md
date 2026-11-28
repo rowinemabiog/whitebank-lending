@@ -1,6 +1,6 @@
 # Integration hub: adding a provider adapter
 
-Every external service lending calls (core banking, credit bureau, and later KYC, AML, fraud, e-signature, income) goes through `apps/api/src/integration-hub/`. Other modules inject a category's client class from `integration-hub/index.ts` and never see which provider is behind it (`LND-IH-001`, ADR-0001 R2). `credit-bureau/` is the reference category: copy it.
+Every external service lending calls (core banking, credit bureau, KYC, AML, fraud, and later e-signature, income) goes through `apps/api/src/integration-hub/`. Other modules inject a category's client class from `integration-hub/index.ts` and never see which provider is behind it (`LND-IH-001`, ADR-0001 R2). `credit-bureau/` is the reference category: copy it. `kyc/`, `aml/` and `fraud/` follow the same layout.
 
 ## Layout
 
@@ -11,6 +11,7 @@ integration-hub/
   provider-mode.ts             resolveMode(envVar), timeoutMs(envVar)
   provider-unavailable.ts      ProviderUnavailable, withTimeout
   simulated/personas.ts        synthetic personas shared by every simulator, one block per category
+  simulated/simulate.ts        simulate(behaviour, category, malformed): a persona block's delay and failure mode
   <category>/
     <category>.ts              contract: abstract client class (the DI token), result types, reportProblems
     simulated-<category>.ts    simulator driven by the persona block
@@ -23,7 +24,7 @@ integration-hub/
 
 1. **Contract.** An abstract class with async methods taking one inquiry object. Every result carries `providerMode`. Money is `Decimal` (ADR-0003 R2). Add a `reportProblems(value): string[]` that names each way a reply breaks the contract.
 2. **Personas.** Add an optional block for the category to `Persona` in `simulated/personas.ts`, and fill it on the personas that need it (delay, `fail: 'outage' | 'timeout' | 'malformed'`, or a result). Use synthetic `SYN-…` refs and invented labels only (PRD 9.5).
-3. **Simulator.** Read the persona block. An unknown ref gets the category's neutral answer (a bureau gives a no-hit). Label every result `simulated`.
+3. **Simulator.** Read the persona block, through `simulate()` when it is a `Behaviour<R>`. An unknown ref gets the category's neutral answer (a bureau gives a no-hit; KYC a pass, AML a clear, fraud a low risk). Label every result `simulated`.
 4. **Guard.** Wrap the provider so every call goes through `withTimeout(() => inner.<method>(…), ms, '<category>')` and the contract check. A timeout, a thrown error or an off-contract reply becomes `ProviderUnavailable(category, reason)`, which callers catch to fall back (for example, refer to a human) (`LND-IH-003`). Never inject an unguarded provider.
 5. **Provider array.** A factory that calls `resolveMode('<CATEGORY>_MODE')` and `timeoutMs('<CATEGORY>_TIMEOUT_MS')`, throws `no <mode> <label> provider yet` for a mode it has no provider for, and returns the guarded provider. Add both env vars to `apps/api/.env.example`.
 6. **Module.** Add `...<category>Providers` to `providers` and the client class to `exports` in `integration-hub.module.ts`. Export the public names from `index.ts`.
