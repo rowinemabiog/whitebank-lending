@@ -5,7 +5,7 @@ description: Review the branch diff for conventions, architecture, security and 
 
 # Code review
 
-Diff: `git diff main...HEAD`. Cite the rule behind every finding.
+Diff: `git fetch origin main && git diff origin/main...HEAD` (local `main` may be stale, especially in a worktree). Cite the rule behind every finding.
 
 First read every file in `docs/adr/` and the Non-negotiables in `AGENTS.md`; those are the rules. Do not rely on memory of them.
 
