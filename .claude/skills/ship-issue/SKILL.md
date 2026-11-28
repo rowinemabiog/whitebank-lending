@@ -100,6 +100,17 @@ share refs, so local `main` is whatever the main checkout last pulled).
    missing tool, or a task that contradicts the proposal, return `BLOCKED: <one line>`
    instead of improvising." Groups run one after another, never in parallel in one tree.
    Each subagent checks off its tasks in `tasks.md` as it finishes them.
+
+   1b. **Cleanup passes**, on the uncommitted diff, in order:
+   - **Ponytail.** Run the `ponytail:ponytail-review` skill on the diff. Apply only
+     findings that save more than ~50 lines; skip the rest.
+   - **Comments.** Run the `no-comments` skill with its default diff scope. Do not ask its
+     step 6 question: keep each constraint comment and list the suggested encoding under
+     "Held for reviewer" in the PR body.
+
+   A skill that is not installed: skip that pass and say so under Verification → "Not
+   verified" in the PR body.
+
 2. **Checks.** A `general-purpose` subagent (model `sonnet`, effort `low`) runs, in order:
    - `pnpm --filter @whitebank-lending/api openapi:emit` (only when the API changed);
    - `pnpm format:check`;
@@ -115,24 +126,39 @@ share refs, so local `main` is whatever the main checkout last pulled).
    step 2.
 4. **Spec review.** A fresh `general-purpose` subagent runs `/spec-review <slug>`. Fix
    blocking findings.
-5. **Manual test.** Read ports from `.env.wt`. Run
+5. **Code review.** A fresh `general-purpose` subagent runs `/code-review` with no
+   conversation history. Sort each finding yourself:
+   - **apply**: you are confident it is right. Fix it, amend, re-run step 2.
+   - **hold**: plausible but uncertain. Do not apply; list it under "Held for reviewer".
+   - **reject**: wrong. List it with the reason under "Held for reviewer".
+6. **Manual test.** Read ports from `.env.wt`. Run
    `pnpm --filter @whitebank-lending/api migration:run`, then start in the background the
-   api (`pnpm --filter @whitebank-lending/api dev`) and, when the staff app changed, the
+   api (`pnpm --filter @whitebank-lending/api dev`) and, when a screen is affected, the
    staff app (`PORT=<STAFF_PORT> pnpm --filter @whitebank-lending/staff dev`). Never use
-   ports 3000/3001; those belong to the main checkout. Walk every Scenario that has a
-   visible effect: API-only through Swagger at `/docs` or `curl`, UI through Chrome (load
-   the `claude-in-chrome` skill). Save screenshots or a GIF to `.captures/` in the
-   worktree. Stop the servers afterwards.
-6. **Code review.** A fresh `general-purpose` subagent runs `/code-review` with no
-   conversation history. Fix every finding you agree with; list the ones you reject, with
-   the reason, for the PR body.
+   ports 3000/3001; those belong to the main checkout.
+   - **Find the screens.** Grep `apps/staff` for callers of the changed endpoints and for
+     screens that show the changed data. A backend-only change still counts when a screen
+     shows its effect (an error the page surfaces, a value now computed differently, a
+     list that changes). No `.tsx` in the diff is never on its own a reason to skip.
+   - **Walk** every Scenario: API-only through Swagger at `/docs` or `curl` (no screenshot
+     of raw output), UI through Chrome (load the `claude-in-chrome` skill). One screenshot
+     per affected screen or state, including error states. Screenshots only, never a GIF.
+   - **Proof per fix.** One `fix-<n>-*.png` for each finding step 5 applied whose effect
+     shows in the staff app. Every other applied fix gets `NO-UI: <reason>` in the PR body.
+   - Nothing to capture: name the screens you checked in the PR body.
+
+   Save to `.captures/` in the worktree. Stop the servers afterwards.
+
 7. **Archive.** `/openspec-archive-change <slug>`, check what changed in
    `openspec/specs/`, and commit `docs(<module>): archive <slug> …` with `Refs #<n>`.
 8. **Sync and push.** Run **Pre-merge sync** below, then `git push -u origin HEAD`.
 9. **PR.** `gh pr create --base main` with a Conventional Commits title. The body follows
-   `.github/pull_request_template.md` with `Closes #<n>`, lists the rejected review
-   findings and the `.captures/` file paths. No AI attribution (AGENTS.md). Label
-   `in-review` and notify the user ("#<n> PR ready: <url>").
+   `.github/pull_request_template.md` with `Closes #<n>` and lists the `.captures/` file
+   paths and `NO-UI:` fixes. When anything was held or rejected, add a
+   `## Held for reviewer` section after Verification: held findings and constraint
+   encodings as `file:line` + one line each, then rejected findings with the reason.
+   No AI attribution (AGENTS.md). Label `in-review` and notify the user ("#<n> PR
+   ready: <url>", plus "<k> held for you" when k > 0).
 
 ## Review (worktree)
 
@@ -141,7 +167,7 @@ Runs when the user re-invokes `/ship-issue <n>` on an `in-review` issue.
 1. Fetch human feedback: `gh pr view --comments` and unresolved review threads
    (`gh api graphql`, `reviewThreads`). Fix each.
 2. Re-run Build step 2, then commit `fix(<module>): address review` (one commit per
-   round of feedback) and re-run Build step 6 on the new commit.
+   round of feedback) and re-run Build step 5 on the new commit.
 3. **Pre-merge sync**, then `git push --force-with-lease`. Only after the push, reply on
    each thread and resolve the ones you fixed.
 4. No feedback but `main` moved: just run **Pre-merge sync** and push. The user merges
