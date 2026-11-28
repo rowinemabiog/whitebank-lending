@@ -33,7 +33,7 @@ integration-hub/
 
 ## Core banking
 
-Core banking (`core-banking/`) predates this recipe and has no guard or conformance suite yet. Its persona block `core` is plain data, not a `Behaviour<R>`: `getCustomer(cif)` treats the persona key as the CIF and returns the block labelled `simulated`. An unknown CIF returns `null`, not a neutral answer. `SYN-OUTAGE` raises `CoreUnavailable`, as the reserved product `SIM-OUTAGE` does for quotes.
+Core banking (`core-banking/`) predates this recipe and has no guard or conformance suite yet. Its persona block `core` is plain data, not a `Behaviour<R>`: `getCustomer(cif)` treats the persona key as the CIF and returns the block labelled `simulated`. An unknown CIF returns `null`, not a neutral answer. `SYN-OUTAGE` raises `CoreUnavailable`, as the reserved product `SIM-OUTAGE` does for quotes. `createLoanAccount` and `disburse` are idempotent by the caller's key with no stored state: each reference is derived from the key (`SIM-LN-…`, `SIM-DSB-…`), so the same key always returns the same account or disbursement (`LND-BKG-004`). The reserved settlement account `SYN-ACCT-OUTAGE` makes `createLoanAccount` raise `CoreUnavailable`.
 
 ## Provider mode
 

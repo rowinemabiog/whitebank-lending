@@ -18,7 +18,7 @@ Role `ops` MAY call every booking route except the checker's approval, which onl
 
 ### Requirement: Booking screen (LND-BKG-001)
 
-The staff `booking` page SHALL show a Ready to book table (applicant name and application id, product, amount), the checklist of the selected case with each item's label, pass or fail mark and detail, a "Submit booking for checker" button disabled until every item passes, and a Waiting for checker table (applicant, amount, maker, key). With no case selected, the page SHALL select the first ready case; for a user with role `opssup`, the checker's view in `booking-core-booking` SHALL apply instead (its own table title and default selection). An empty table SHALL say `Nothing ready to book` or `None`.
+The staff `booking` page SHALL show a Ready to book table (applicant and application id, product, amount), the selected case's checklist (label, pass or fail, detail), a "Submit booking for checker" button disabled until every item passes, and a Waiting for checker table (applicant, amount, maker, key). It SHALL select the first ready case by default; `opssup` users get the checker's view of `booking-core-booking`. An empty table SHALL say `Nothing ready to book` or `None`.
 
 #### Scenario: Booking screen shows a ready case with its passing checklist
 

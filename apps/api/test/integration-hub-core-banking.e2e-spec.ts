@@ -166,4 +166,62 @@ describe('integration-hub-core-banking', () => {
     setEnv(undefined);
     expect((await quote('SIM-PL')).providerMode).toBe('simulated');
   });
+
+  const account = (
+    core: CoreBankingClient,
+    idempotencyKey: string,
+    settlementAccountRef = 'SYN-ACCT-F1-0001',
+  ) =>
+    core.createLoanAccount({
+      idempotencyKey,
+      borrowerRef: 'SYN-F1-PRIME',
+      coreProductCode: 'SIM-PL',
+      principal: money('150000.00'),
+      tenorMonths: 24,
+      annualRate: money('14.40'),
+      settlementAccountRef,
+    });
+
+  it('Creating a loan account is idempotent by key', async () => {
+    setEnv('simulated');
+    const core = await boot();
+    const [first, again, other] = [
+      await account(core, 'core-test-1'),
+      await account(core, 'core-test-1'),
+      await account(core, 'core-test-2'),
+    ];
+    expect(first.loanReference).toMatch(/^SIM-LN-/);
+    expect(first.providerMode).toBe('simulated');
+    expect(again).toEqual(first);
+    expect(other.loanReference).not.toBe(first.loanReference);
+  });
+
+  it('Disbursing is idempotent by key', async () => {
+    setEnv('simulated');
+    const core = await boot();
+    const { loanReference } = await account(core, 'core-test-1');
+    const disburse = (idempotencyKey: string) =>
+      core.disburse({
+        idempotencyKey,
+        loanReference,
+        amount: money('150000.00'),
+        toAccountRef: 'SYN-ACCT-F1-0001',
+      });
+    const [first, again, other] = [
+      await disburse('dsb-test-1'),
+      await disburse('dsb-test-1'),
+      await disburse('dsb-test-2'),
+    ];
+    expect(first.disbursementReference).toMatch(/^SIM-DSB-/);
+    expect(first.providerMode).toBe('simulated');
+    expect(again).toEqual(first);
+    expect(other.disbursementReference).not.toBe(first.disbursementReference);
+  });
+
+  it('Simulated outage on account creation raises core unavailable', async () => {
+    setEnv('simulated');
+    await expect(account(await boot(), 'core-test-3', 'SYN-ACCT-OUTAGE')).rejects.toBeInstanceOf(
+      CoreUnavailable,
+    );
+  });
 });

@@ -2,7 +2,7 @@
 
 ### Requirement: The checker's approval books the loan in core and disburses (LND-BKG-002)
 
-When an application's booking was submitted and not yet booked, and its checklist is ready, `POST /v1/bookings/{applicationId}/approval` by a loan operations supervisor who is not the maker SHALL create the loan account in core with the accepted offer's core product, amount, tenor and rate and the application's disbursement account as settlement account, disburse the accepted amount to that account (`LND-BKG-003`), and store on the booking the checker, the core loan reference, the disbursement reference, the provider mode and the booking time. It SHALL return 201 with the booking, and publish one `LoanBooked` for the tenant with the application id, the booking id and the core loan reference. The case SHALL then show stage `disbursed`.
+When a submitted, unbooked booking's checklist is ready, `POST /v1/bookings/{applicationId}/approval` by a supervisor who is not the maker SHALL create the core loan account with the accepted offer's terms and the disbursement account as settlement account, disburse the accepted amount to that account (`LND-BKG-003`), store the checker, both references, the provider mode and the booking time, return 201, and publish one `LoanBooked`. The case SHALL then show stage `disbursed`.
 
 #### Scenario: Approving a pending booking books the loan in core and disburses
 
@@ -75,7 +75,7 @@ An application SHALL be booked in core and disbursed at most once. An approval o
 
 ### Requirement: A core outage leaves the booking waiting (LND-BKG-004)
 
-When core banking is unavailable while creating the account or disbursing, `POST /v1/bookings/{applicationId}/approval` SHALL return a 503 problem, store nothing on the booking and publish nothing; the case SHALL stay in `pending_checker`, and a later approval SHALL be able to book it.
+When core banking is unavailable, `POST /v1/bookings/{applicationId}/approval` SHALL return a 503 problem, store nothing on the booking and publish nothing; the case SHALL stay in `pending_checker`, and a later approval SHALL be able to book it.
 
 #### Scenario: A core outage leaves the booking in Pending checker
 
@@ -83,10 +83,11 @@ When core banking is unavailable while creating the account or disbursing, `POST
 - **WHEN** a supervisor who is not the maker approves the booking
 - **THEN** the response is a 503 problem
 - **AND** the booking has no core loan reference or disbursement reference, no `LoanBooked` is published, and the case's stage is `pending_checker`
+- **AND** once the disbursement account is set to `SYN-ACCT-F1-0001`, a further approval returns 201
 
 ### Requirement: Checker's booking screen (LND-WF-005)
 
-For a user with role `opssup`, the staff `booking` page SHALL title the waiting table `Waiting for your check` and, with no case selected, select the first waiting booking. A selected submitted, unbooked case SHALL show a `Booking check` card with the maker and key, the checklist, what booking does, and an "Approve and book" button for `opssup` users (others see that a loan operations supervisor approves bookings). After approval the card SHALL show the core loan reference labelled with its provider mode, and the disbursement. A refused or failed approval SHALL show its reason in an alert, and a core outage SHALL keep the case in the waiting table.
+For `opssup` users the `booking` page SHALL title the waiting table `Waiting for your check` and select the first waiting booking by default. A submitted, unbooked case SHALL show a `Booking check` card with maker, key, checklist and an "Approve and book" button (for `opssup` only). After approval the card SHALL show the core loan reference with its provider mode, and the disbursement. A refused or failed approval SHALL show its reason in an alert.
 
 #### Scenario: Approving from the booking screen books the loan
 

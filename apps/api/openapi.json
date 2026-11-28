@@ -1071,6 +1071,72 @@
         ]
       }
     },
+    "/v1/bookings/{applicationId}/approval": {
+      "post": {
+        "operationId": "BookingsController_approve_v1",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Already booked; nothing was booked again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Booked in core and disbursed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or signed-out token"
+          },
+          "403": {
+            "description": "Not a loan operations supervisor, or the maker\n\nThe signed-in user holds no role this route allows"
+          },
+          "404": {
+            "description": "The tenant has no application with this id"
+          },
+          "409": {
+            "description": "No booking was submitted for this application"
+          },
+          "422": {
+            "description": "Checklist not passed; errors lists the items"
+          },
+          "503": {
+            "description": "Core banking is unavailable; nothing was stored"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "bookings"
+        ]
+      }
+    },
     "/v1/bookings/{applicationId}": {
       "post": {
         "operationId": "BookingsController_submit_v1",
@@ -2975,6 +3041,37 @@
             "format": "date-time",
             "type": "string"
           },
+          "checkerName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Ella Reyes",
+            "description": "Null until booked"
+          },
+          "coreLoanReference": {
+            "type": "string",
+            "nullable": true,
+            "example": "SIM-LN-3F9A0C21B7"
+          },
+          "disbursementReference": {
+            "type": "string",
+            "nullable": true,
+            "example": "SIM-DSB-81D2E64F0A"
+          },
+          "providerMode": {
+            "type": "string",
+            "enum": [
+              "simulated",
+              "sandbox",
+              "live"
+            ],
+            "nullable": true,
+            "description": "The core provider that booked the loan (LND-IH-008)"
+          },
+          "bookedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
           "displayName": {
             "type": "string",
             "example": "Synthetic Applicant Eleven"
@@ -2990,6 +3087,11 @@
           "makerName",
           "idempotencyKey",
           "submittedAt",
+          "checkerName",
+          "coreLoanReference",
+          "disbursementReference",
+          "providerMode",
+          "bookedAt",
           "displayName",
           "amount"
         ]
@@ -3037,6 +3139,37 @@
           "submittedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "checkerName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Ella Reyes",
+            "description": "Null until booked"
+          },
+          "coreLoanReference": {
+            "type": "string",
+            "nullable": true,
+            "example": "SIM-LN-3F9A0C21B7"
+          },
+          "disbursementReference": {
+            "type": "string",
+            "nullable": true,
+            "example": "SIM-DSB-81D2E64F0A"
+          },
+          "providerMode": {
+            "type": "string",
+            "enum": [
+              "simulated",
+              "sandbox",
+              "live"
+            ],
+            "nullable": true,
+            "description": "The core provider that booked the loan (LND-IH-008)"
+          },
+          "bookedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -3044,7 +3177,12 @@
           "applicationId",
           "makerName",
           "idempotencyKey",
-          "submittedAt"
+          "submittedAt",
+          "checkerName",
+          "coreLoanReference",
+          "disbursementReference",
+          "providerMode",
+          "bookedAt"
         ]
       },
       "ChecklistDto": {
