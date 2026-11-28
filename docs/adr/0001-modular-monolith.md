@@ -13,4 +13,8 @@ Phase 1 serves one bank from one dedicated deployment (PRD 13, 14). `LND-NFR-016
 
 ## Consequences
 
-One build, one deploy, one database, simple transactions. Splitting a module into its own service later stays possible because R2 keeps the seams clean. R2 is enforced by code review until a second module exists; then add lint enforcement (`eslint-plugin-boundaries`).
+One build, one deploy, one database, simple transactions. Splitting a module into its own service later stays possible because R2 keeps the seams clean.
+
+- `eslint-plugin-boundaries` enforces R2 on `apps/api/src` (`eslint.config.mjs`). A module may import its own files, `src/common`, and another module's `index.ts`, which is its public surface: the Nest module and exported services. `src/common` imports no module. `apps/api/test` is exempt, because tests seed through entities.
+- `src/common` is shared code any module may import: plain helpers such as money, plus the one global `EventsModule`.
+- Modules hand off work through the domain events in `src/common/events.ts` (ADR-0005).
