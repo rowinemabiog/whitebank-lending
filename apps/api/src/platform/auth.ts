@@ -88,13 +88,28 @@ export const Channel = () =>
     ApiForbiddenResponse({ description: 'The token is a staff token' }),
   );
 
-/** The signed-in staff user; only on routes behind `@Roles()`. */
+/** Staff tokens holding one of `roles`, or channel tokens with `X-Customer-Ref` (ADR-0007 R4). */
+export const StaffOrChannel = (...roles: StaffRole[]) =>
+  applyDecorators(
+    Roles(...roles),
+    SetMetadata(CHANNEL_KEY, 'shared'),
+    ApiSecurity('channel'),
+    ApiHeader({
+      name: 'X-Customer-Ref',
+      required: false,
+      description:
+        "Required with a channel token: the borrower's customer reference, 1-64 letters, digits, - or _",
+    }),
+    ApiBadRequestResponse({ description: 'Channel token without a well-formed X-Customer-Ref' }),
+  );
+
+/** The signed-in staff user; on a `@StaffOrChannel()` route, undefined for a channel caller. */
 export const CurrentStaff = createParamDecorator(
   (_: unknown, ctx: ExecutionContext): StaffPrincipal =>
     ctx.switchToHttp().getRequest<AuthRequest>().staff!,
 );
 
-/** The calling channel app and borrower; only on routes behind `@Channel()`. */
+/** The calling channel app and borrower; on a `@StaffOrChannel()` route, undefined for staff. */
 export const CurrentChannel = createParamDecorator(
   (_: unknown, ctx: ExecutionContext): ChannelPrincipal =>
     ctx.switchToHttp().getRequest<AuthRequest>().channel!,
@@ -123,12 +138,13 @@ export class AuthGuard implements CanActivate {
     if (!token) throw unauthorized();
     const tokenHash = hashToken(token);
 
-    if (this.reflector.getAllAndOverride<boolean>(CHANNEL_KEY, targets)) {
-      const channelToken = await this.findChannelToken(tokenHash);
-      if (!channelToken?.channelClient) {
-        if (await this.findSession(tokenHash)) throw new ForbiddenException();
-        throw unauthorized();
-      }
+    const channelMode = this.reflector.getAllAndOverride<true | 'shared'>(CHANNEL_KEY, targets);
+    const channelToken = channelMode && (await this.findChannelToken(tokenHash));
+    if (channelMode === true && !channelToken?.channelClient) {
+      if (await this.findSession(tokenHash)) throw new ForbiddenException();
+      throw unauthorized();
+    }
+    if (channelToken?.channelClient) {
       const customerRef = req.headers['x-customer-ref'];
       if (typeof customerRef !== 'string' || !CUSTOMER_REF.test(customerRef))
         throw new BadRequestException('X-Customer-Ref header is missing or malformed');
@@ -142,7 +158,7 @@ export class AuthGuard implements CanActivate {
 
     const session = await this.findSession(tokenHash);
     if (!session?.staffUser) {
-      if (await this.findChannelToken(tokenHash)) throw new ForbiddenException();
+      if (!channelMode && (await this.findChannelToken(tokenHash))) throw new ForbiddenException();
       throw unauthorized();
     }
     const user = session.staffUser;

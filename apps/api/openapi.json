@@ -251,7 +251,17 @@
     "/v1/products": {
       "get": {
         "operationId": "ProductsController_list_v1",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-Customer-Ref",
+            "in": "header",
+            "description": "Required with a channel token: the borrower's customer reference, 1-64 letters, digits, - or _",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Latest published version of each product",
@@ -266,6 +276,9 @@
               }
             }
           },
+          "400": {
+            "description": "Channel token without a well-formed X-Customer-Ref"
+          },
           "401": {
             "description": "Missing, invalid, expired or signed-out token"
           },
@@ -276,6 +289,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "channel": []
           }
         ],
         "tags": [
@@ -294,6 +310,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-Customer-Ref",
+            "in": "header",
+            "description": "Required with a channel token: the borrower's customer reference, 1-64 letters, digits, - or _",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -306,6 +331,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Channel token without a well-formed X-Customer-Ref"
           },
           "401": {
             "description": "Missing, invalid, expired or signed-out token"
@@ -320,6 +348,9 @@
         "security": [
           {
             "bearer": []
+          },
+          {
+            "channel": []
           }
         ],
         "tags": [
@@ -601,7 +632,7 @@
           "coreProductCode": {
             "type": "string",
             "example": "SIM-PL",
-            "description": "Core banking product this product references"
+            "description": "Core banking product this product references. Staff callers only."
           },
           "minAmount": {
             "type": "string",
@@ -629,7 +660,7 @@
           "autoApprovalLimit": {
             "type": "string",
             "example": "300000.00",
-            "description": "Amounts above this are not auto-approved, a decimal string"
+            "description": "Amounts above this are not auto-approved, a decimal string. Staff callers only."
           },
           "automation": {
             "type": "string",
@@ -638,7 +669,8 @@
               "shadow",
               "live"
             ],
-            "example": "live"
+            "example": "live",
+            "description": "Staff callers only."
           },
           "rates": {
             "description": "One rate per risk grade, A to E",
@@ -652,14 +684,11 @@
           "code",
           "version",
           "name",
-          "coreProductCode",
           "minAmount",
           "maxAmount",
           "minTenorMonths",
           "maxTenorMonths",
           "fee",
-          "autoApprovalLimit",
-          "automation",
           "rates"
         ]
       }

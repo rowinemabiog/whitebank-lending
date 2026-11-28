@@ -7,11 +7,14 @@ import { AppModule } from '../src/app.module';
 import { money } from '../src/common/money';
 import { configureApp } from '../src/configure-app';
 import { seedDemoData } from '../src/db/seed';
+import { hashToken } from '../src/platform/auth';
+import { ChannelClient } from '../src/platform/channel-client.entity';
 import { StaffUser } from '../src/platform/staff-identity.entity';
 import { LoanProduct, LoanProductRate } from '../src/products/loan-product.entity';
 import { ProductsService } from '../src/products';
 
 const PHASE1_TENANT = '00000000-0000-4000-8000-000000000001';
+const CHANNEL_SECRET = 'synthetic-channel-secret-32chars';
 
 const SEEDED_PL = {
   code: 'PL',
@@ -34,12 +37,18 @@ const SEEDED_PL = {
   ],
 };
 
+const STAFF_ONLY = ['coreProductCode', 'autoApprovalLimit', 'automation'];
+const CHANNEL_PL = Object.fromEntries(
+  Object.entries(SEEDED_PL).filter(([k]) => !STAFF_ONLY.includes(k)),
+);
+
 // The Phase 1 tenant keeps its seeded PL alone; every other product goes into a fresh random tenant.
 describe('products-loan-products', () => {
   let app: INestApplication;
   let db: DataSource;
   let otherTenant: string;
   let phase1Token: string;
+  let channelClients: string[];
 
   const signIn = async (username: string) =>
     (await request(app.getHttpServer()).post('/v1/auth/sessions').send({ username })).body
@@ -52,11 +61,13 @@ describe('products-loan-products', () => {
     app = await configureApp(moduleRef.createNestApplication()).init();
     db = app.get(DataSource);
     phase1Token = await signIn('officer');
+    channelClients = [];
   });
 
   afterEach(async () => {
     await db.getRepository(LoanProduct).delete({ tenantId: otherTenant });
     await db.getRepository(StaffUser).delete({ tenantId: otherTenant });
+    if (channelClients.length) await db.getRepository(ChannelClient).delete(channelClients);
     await app.close();
   });
 
@@ -98,10 +109,28 @@ describe('products-loan-products', () => {
     return signIn(username);
   };
 
+  const channelToken = async (tenantId = PHASE1_TENANT) => {
+    const clientId = `app-${randomUUID()}`;
+    const { identifiers } = await db
+      .getRepository(ChannelClient)
+      .insert({ tenantId, clientId, secretHash: hashToken(CHANNEL_SECRET) });
+    channelClients.push(identifiers[0].id as string);
+    const res = await request(app.getHttpServer())
+      .post('/v1/oauth/token')
+      .auth(clientId, CHANNEL_SECRET)
+      .type('form')
+      .send({ grant_type: 'client_credentials' });
+    expect(res.status).toBe(200);
+    return res.body.access_token as string;
+  };
+
   const get = (path: string, token?: string) => {
     const req = request(app.getHttpServer()).get(path);
     return token ? req.auth(token, { type: 'bearer' }) : req;
   };
+
+  const getAsChannel = async (path: string, tenantId?: string) =>
+    get(path, await channelToken(tenantId)).set('X-Customer-Ref', 'CUST-0001');
 
   const expectProblem = (res: request.Response, status: number) => {
     expect(res.status).toBe(status);
@@ -194,5 +223,27 @@ describe('products-loan-products', () => {
   it("Another tenant's pinned version is not returned", async () => {
     await addProduct(otherTenant, 'XL', 1, '15');
     expect(await app.get(ProductsService).getVersion(PHASE1_TENANT, 'XL', 1)).toBeNull();
+  });
+
+  it("Channel client lists only its tenant's products", async () => {
+    await addProduct(otherTenant, 'XL', 1, '15');
+    const res = await getAsChannel('/v1/products');
+    expect(res.status).toBe(200);
+    expect(res.body.map((p: { code: string }) => p.code)).not.toContain('XL');
+    expect(res.body.find((p: { code: string }) => p.code === 'PL')).toEqual(CHANNEL_PL);
+  });
+
+  it('Channel client reads a product by code', async () => {
+    const res = await getAsChannel('/v1/products/PL');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(CHANNEL_PL);
+  });
+
+  it("Another tenant's client gets 404 for a product code it does not have", async () => {
+    expectProblem(await getAsChannel('/v1/products/PL', otherTenant), 404);
+  });
+
+  it('Channel product request without customer reference is refused', async () => {
+    expectProblem(await get('/v1/products', await channelToken()), 400);
   });
 });
