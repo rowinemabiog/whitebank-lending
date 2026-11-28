@@ -26,3 +26,4 @@ rules:
   tasks:
     - Interfaces and contracts first (migration, DTOs, openapi.json), then implementation, tests, docs.
     - Every Scenario has a task that tests it with an e2e test named exactly after the Scenario.
+    - A capability with no HTTP endpoint tests each Scenario in apps/api/test/<capability>.e2e-spec.ts against the booted AppModule, through exported services (app.get), the event bus, or startup failures (compiling AppModule rejects).

@@ -25,6 +25,7 @@
 | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/api/src/common/money.ts`                                        | `Decimal`, `money()`, `formatMoney()`, `IsMoney()`, `numericTransformer`                                                                |
 | `apps/api/src/common/money.spec.ts`                                   | Unit tests for the validator and the transformer                                                                                        |
+| `apps/api/src/integration-hub/index.ts`                               | The module's public surface: `IntegrationHubModule` and the core banking contract. Other modules import only this file (ADR-0001 R2)    |
 | `apps/api/src/integration-hub/integration-hub.module.ts`              | Reads the provider mode; `CoreBankingClient` factory provider; exports `CoreBankingClient`                                              |
 | `apps/api/src/integration-hub/core-banking/core-banking.ts`           | `CoreBankingClient` (abstract class, also the DI token), `Quote`, `QuoteLine`, `ProviderMode`, `CoreUnavailable`, `CoreProductNotFound` |
 | `apps/api/src/integration-hub/core-banking/simulated-core-banking.ts` | `SimulatedCoreBanking`: synthetic catalogue, add-on and annuity math, EIR                                                               |
@@ -40,7 +41,7 @@
 
 - `money(s)` is `new Decimal(s)`.
 - `formatMoney(d)` is `d.toFixed(2)`, which rounds half up.
-- `IsMoney()` is class-validator `Matches(/^\d+(\.\d{1,2})?$/)` with a money message. `matches` only accepts strings, so a JSON number fails. Negatives, exponents, more than 2 decimals and empty strings fail the pattern.
+- `IsMoney()` is class-validator `Matches(/^\d{1,16}(\.\d{1,2})?$/)` with a money message. `matches` only accepts strings, so a JSON number fails. Negatives, exponents, more than 2 decimals, more than 16 integer digits (what `numeric(18,2)` holds) and empty strings fail the pattern.
 - DTO fields stay `string`; services call `money()`. Quote results hold `Decimal`, so the caller formats at its JSON edge.
 
 ### Column convention: `numeric(18,2)` for amounts, `numeric(9,6)` for rates, with `numericTransformer`
@@ -105,7 +106,7 @@ The rules are checked in this order, each throwing a plain `Error` that stops bo
 **Add-on** (prototype `monthly()` for personal loans):
 
 - Monthly interest `I = round2(P × r)`.
-- Regular principal `p = round2(P / n)`.
+- Regular principal `p = P / n` rounded **down** to centavos, so the last line absorbs a small positive remainder and no balance goes negative.
 - Installment `= p + I`.
 - Every line has interest `I` and principal `p`, except that the last line's principal is the remaining balance.
 
@@ -117,13 +118,14 @@ The rules are checked in this order, each throwing a plain `Error` that stops bo
 
 **Both methods:**
 
-- `round2` is half-up to centavos.
+- `round2` is half-up to centavos (except the add-on regular principal above).
 - Total interest = Σ line interest; total repayable = P + total interest.
 - Line `balance` is what remains after that line, so the last line is `0.00`.
 
 **EIR** (prototype `eir()`, but over the actual cash flows):
 
-- Find the monthly rate `m` where −P + Σ installmentₖ / (1 + m)ᵏ = 0, by bisection on [0, 1] for 100 iterations in Decimal.
+- Find the monthly rate `m` where −P + Σ installmentₖ / (1 + m)ᵏ = 0, by bisection on [0, 1] in Decimal until the interval is below 1e-15. The NPV keeps a running discount factor instead of a power per line.
+- If the NPV is still positive at m = 1 (above about 1200% a year), `quote()` throws a plain `Error` instead of returning a wrong figure.
 - EIR = round2(((1 + m)¹² − 1) × 100). A 0% loan gives 0.00.
 - Fees are not part of it yet (see proposal, Out of scope).
 
@@ -167,7 +169,7 @@ Each test sets `process.env.CORE_BANKING_MODE` and `NODE_ENV` and restores them 
 
 - [The simulator's figures differ from the real core's] → It is labelled `simulated` everywhere (`LND-IH-008`). The sandbox and live clients arrive with the real core API, and #9's conformance suite will hold every provider to the same contract.
 - [`SIM-*` codes leak into product configuration] → They are synthetic by name, and live mode can't start outside production, so a live core never sees them.
-- [Bisection runs 100 iterations per quote] → That's microseconds for 360 lines at most. Revisit if quotes are ever batched.
+- [Bisection runs about 50 rounds of up to 360 Decimal divisions each, synchronously] → It measures about 30 ms for a 360-month quote (it was about 600 ms with a power per line). Revisit, for example with Newton's method, if quotes are ever batched.
 
 ## Migration Plan
 
