@@ -13,6 +13,7 @@ Read the relevant spec before changing behavior. Non-trivial changes need `opens
 | Change                           | Location                                                                                                             |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | API feature (PRD module)         | `apps/api/src/<module>/` — one Nest module per PRD module, kebab case (ADR-0001)                                     |
+| Shared plain helpers (money)     | `apps/api/src/common/` — plain functions any module may import; not a Nest module                                    |
 | Entity                           | `apps/api/src/<module>/*.entity.ts` (always has `tenant_id`, ADR-0002)                                               |
 | Migration                        | `apps/api/src/db/migrations/` via `pnpm --filter @whitebank-lending/api migration:generate src/db/migrations/<Name>` |
 | App wiring, global pipes/filters | `apps/api/src/app.module.ts`, `apps/api/src/configure-app.ts`                                                        |
