@@ -37,6 +37,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
+      - run: pnpm --filter @whitebank-lending/staff exec playwright install --with-deps chromium
       - run: pnpm turbo run lint typecheck build test --affected
       - name: OpenSpec validate (when openspec/ changed)
         run: |

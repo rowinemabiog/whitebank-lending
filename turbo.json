@@ -6,6 +6,11 @@
     "typecheck": { "dependsOn": ["^build"] },
     "lint": { "dependsOn": ["^build"] },
     "test": { "dependsOn": ["^build"], "outputs": [], "env": ["DATABASE_URL"] },
+    "@whitebank-lending/staff#test": {
+      "dependsOn": ["^build", "@whitebank-lending/api#build", "@whitebank-lending/api#test"],
+      "outputs": [],
+      "env": ["DATABASE_URL"]
+    },
     "dev": { "cache": false, "persistent": true }
   }
 }

@@ -19,8 +19,9 @@ Read the relevant spec before changing behavior. Non-trivial changes need `opens
 | App wiring, global pipes/filters | `apps/api/src/app.module.ts`, `apps/api/src/configure-app.ts`                                                        |
 | Error format                     | `apps/api/src/problem-details.filter.ts` only (ADR-0004 R2)                                                          |
 | API e2e tests                    | `apps/api/test/*.e2e-spec.ts`                                                                                        |
+| Staff e2e tests (Playwright)     | `apps/staff/e2e/*.spec.ts` — one test per shell or screen Scenario                                                   |
 | API contract                     | `apps/api/openapi.json` — regenerate with `pnpm --filter @whitebank-lending/api openapi:emit`, never hand-edit       |
-| Staff UI page                    | `apps/staff/app/**`                                                                                                  |
+| Staff UI page                    | `apps/staff/app/(shell)/<route>/page.tsx` + `loading.tsx` (route keys and roles from `lib/nav.ts`)                   |
 | Staff UI components              | `apps/staff/components/` (shadcn in `components/ui/`)                                                                |
 | API types for staff              | generated into `apps/staff/lib/api-types.ts` by `gen:api` (gitignored)                                               |
 | Specs                            | `openspec/specs/<module>-<capability>/spec.md` — flat, never nested                                                  |

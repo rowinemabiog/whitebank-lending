@@ -13,5 +13,6 @@ cp apps/api/.env.example apps/api/.env
 cp apps/staff/.env.example apps/staff/.env
 docker compose up -d
 pnpm dev            # api :3001 (Swagger /docs), staff :3000
+pnpm --filter @whitebank-lending/staff exec playwright install chromium   # once, for staff e2e
 pnpm test           # needs Postgres running
 ```

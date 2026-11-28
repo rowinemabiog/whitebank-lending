@@ -14,6 +14,6 @@ The system SHALL return to any signed-in staff user their own username, display 
 
 #### Scenario: Another tenant's user gets their own tenant name
 
-- **GIVEN** another tenant named `Tala Savings Bank` has a signed-in user
+- **GIVEN** another tenant named `Second Test Bank` has a signed-in user
 - **WHEN** that user requests the current staff profile
-- **THEN** the response is 200 with tenant name `Tala Savings Bank`, not `Kalinaw Bank`
+- **THEN** the response is 200 with tenant name `Second Test Bank`, not `Kalinaw Bank`

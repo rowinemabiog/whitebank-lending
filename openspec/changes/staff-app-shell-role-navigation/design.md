@@ -24,7 +24,7 @@ See proposal.md (Why). Current state:
 
 ## Goals / Non-Goals
 
-**Goals:** after this change, a feature issue adds a screen by creating `app/(shell)/<route>/page.tsx` and nothing else. The shell, auth, navigation and API client are already in place.
+**Goals:** after this change, a feature issue adds a screen by creating `app/(shell)/<route>/page.tsx` plus a `loading.tsx` beside it (Next 16 with Cache Components needs a Suspense boundary per page segment that reads the session; `[route]/loading.tsx` re-exports `(shell)/loading.tsx`) and nothing else. The shell, auth, navigation and API client are already in place.
 
 **Non-Goals:**
 
@@ -38,29 +38,29 @@ See proposal.md (Why). Current state:
 
 ### Files
 
-| File | Holds |
-| --- | --- |
-| `apps/api/src/platform/tenant.entity.ts` | `Tenant` entity: table `tenants`, `tenant_id uuid` PK, `name text NOT NULL` |
-| `apps/api/src/db/migrations/<ts>-CreateTenants.ts` | Generated |
-| `apps/api/src/db/migrations/<ts>-SeedPhase1Tenant.ts` | Hand-written: `00000000-0000-4000-8000-000000000001` → `Kalinaw Bank` (fictional, from the prototype). `down` deletes it |
-| `apps/api/src/platform/platform.module.ts` | Registers `Tenant` |
-| `apps/api/src/platform/auth.controller.ts` | `StaffProfileDto.tenantName`; `MeController` reads the tenant with `findOneByOrFail({ tenantId: staff.tenantId })` |
-| `apps/api/test/platform-staff-identity.e2e-spec.ts` | Updated "Profile is returned"; new "Another tenant's user gets their own tenant name" (inserts a `tenants` row for the random tenant and removes it in `afterEach`) |
-| `apps/api/openapi.json` | Regenerated |
-| `apps/staff/proxy.ts` | Redirects to `/sign-in` when the `wb_session` cookie is absent. Matcher excludes `/sign-in`, `/_next/*` and `favicon.ico` |
-| `apps/staff/lib/api.ts` | `createClient<paths>({ baseUrl: process.env.API_URL })` from `openapi-fetch`, plus `authed()`, which returns the client with `Authorization: Bearer <cookie>` |
-| `apps/staff/lib/session.ts` | Cookie name and options; `getMe()` calls `/v1/me` and on 401 does `redirect('/sign-in')`; `signIn` and `signOut` Server Actions |
-| `apps/staff/lib/nav.ts` | `NAV` copied from the prototype without Phase 2 items; `LANDING` role → route; `landingFor(roles)`, `navFor(roles)`, `findRoute(route)` |
-| `apps/staff/app/sign-in/page.tsx` | Persona list. Each persona is a form button that posts `username` to `signIn` |
-| `apps/staff/app/(shell)/layout.tsx` | Sidebar and top bar. The session-dependent parts sit inside `<Suspense>` |
-| `apps/staff/app/(shell)/page.tsx` | `/` → `redirect(landingFor(me.roles))` |
-| `apps/staff/app/(shell)/[route]/page.tsx` | Unknown → `notFound()`; not allowed → `redirect(landing)`; otherwise the page header plus "Not in this release" |
-| `apps/staff/app/(shell)/not-found.tsx` | "Not found", with a link to the landing page |
-| `apps/staff/components/` | `icon.tsx` (prototype `IP` paths for `RICON` routes plus `out`), `nav-links.tsx` and `breadcrumb.tsx` (client components: `usePathname` for the active item and the crumb), `page-header.tsx` |
-| `apps/staff/app/globals.css` | `@theme` tokens and the shell's base styles |
-| `apps/staff/app/layout.tsx` | `next/font/google` (Manrope, Bricolage Grotesque, JetBrains Mono) as CSS variables on `<html>` |
-| `apps/staff/playwright.config.ts`, `apps/staff/e2e/platform-staff-shell.spec.ts` | Playwright config and one test per shell Scenario |
-| `apps/staff/app/page.tsx` | Deleted. `(shell)/page.tsx` now owns `/` |
+| File                                                                             | Holds                                                                                                                                                                                         |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api/src/platform/tenant.entity.ts`                                         | `Tenant` entity: table `tenants`, `tenant_id uuid` PK, `name text NOT NULL`                                                                                                                   |
+| `apps/api/src/db/migrations/<ts>-CreateTenants.ts`                               | Generated                                                                                                                                                                                     |
+| `apps/api/src/db/migrations/<ts>-SeedPhase1Tenant.ts`                            | Hand-written: `00000000-0000-4000-8000-000000000001` → `Kalinaw Bank` (fictional, from the prototype). `down` deletes it                                                                      |
+| `apps/api/src/platform/platform.module.ts`                                       | Registers `Tenant`                                                                                                                                                                            |
+| `apps/api/src/platform/auth.controller.ts`                                       | `StaffProfileDto.tenantName`; `MeController` reads the tenant with `findOneByOrFail({ tenantId: staff.tenantId })`                                                                            |
+| `apps/api/test/platform-staff-identity.e2e-spec.ts`                              | Updated "Profile is returned"; new "Another tenant's user gets their own tenant name" (inserts a `tenants` row for the random tenant and removes it in `afterEach`)                           |
+| `apps/api/openapi.json`                                                          | Regenerated                                                                                                                                                                                   |
+| `apps/staff/proxy.ts`                                                            | Redirects to `/sign-in` when the `wb_session` cookie is absent. Matcher excludes `/sign-in`, `/_next/*` and `favicon.ico`                                                                     |
+| `apps/staff/lib/api.ts`                                                          | `createClient<paths>({ baseUrl: process.env.API_URL })` from `openapi-fetch`, plus `authed()`, which returns the client with `Authorization: Bearer <cookie>`                                 |
+| `apps/staff/lib/session.ts`                                                      | Cookie name and options; `getMe()` calls `/v1/me` and on 401 does `redirect('/sign-in')`; `signIn` and `signOut` Server Actions                                                               |
+| `apps/staff/lib/nav.ts`                                                          | `NAV` copied from the prototype without Phase 2 items; `LANDING` role → route; `landingFor(roles)`, `navFor(roles)`, `findRoute(route)`                                                       |
+| `apps/staff/app/sign-in/page.tsx`                                                | Persona list. Each persona is a form button that posts `username` to `signIn`                                                                                                                 |
+| `apps/staff/app/(shell)/layout.tsx`                                              | Sidebar and top bar. The session-dependent parts sit inside `<Suspense>`                                                                                                                      |
+| `apps/staff/app/(shell)/page.tsx`                                                | `/` → `redirect(landingFor(me.roles))`                                                                                                                                                        |
+| `apps/staff/app/(shell)/[route]/page.tsx`                                        | Unknown → `notFound()`; not allowed → `redirect(landing)`; otherwise the page header plus "Not in this release"                                                                               |
+| `apps/staff/app/(shell)/not-found.tsx`                                           | "Not found", with a link to the landing page                                                                                                                                                  |
+| `apps/staff/components/`                                                         | `icon.tsx` (prototype `IP` paths for `RICON` routes plus `out`), `nav-links.tsx` and `breadcrumb.tsx` (client components: `usePathname` for the active item and the crumb), `page-header.tsx` |
+| `apps/staff/app/globals.css`                                                     | `@theme` tokens and the shell's base styles                                                                                                                                                   |
+| `apps/staff/app/layout.tsx`                                                      | `next/font/google` (Manrope, Bricolage Grotesque, JetBrains Mono) as CSS variables on `<html>`                                                                                                |
+| `apps/staff/playwright.config.ts`, `apps/staff/e2e/platform-staff-shell.spec.ts` | Playwright config and one test per shell Scenario                                                                                                                                             |
+| `apps/staff/app/page.tsx`                                                        | Deleted. `(shell)/page.tsx` now owns `/`                                                                                                                                                      |
 
 ### Session and auth flow
 
@@ -85,7 +85,7 @@ See proposal.md (Why). Current state:
 - **URLs** are the prototype route keys at the top level (`/queues`, `/dash-decision`, …).
   - `[route]` accepts only `NAV` keys.
   - A future static `app/(shell)/apps/page.tsx` takes precedence over `[route]`. It must do its own role check, using the shared `navFor`/`findRoute` from `lib/nav.ts`.
-- **Disallowed route** → `redirect(landingFor(roles))`, as in the prototype's `allowed()`. **Unknown route** → `notFound()`, rendered inside the shell.
+- **Disallowed route** → `redirect(landingFor(roles))`, as in the prototype's `allowed()`. **Unknown route** → `notFound()`, rendered inside the shell. Addresses with two or more segments reach `[route]/[...rest]/page.tsx`, which also calls `notFound()`; a later static route still wins over it.
 
 ### Shell contents
 
@@ -117,11 +117,11 @@ Tenant initials are the first letters of the first two words of `tenantName`, so
 
 - **Config.** `apps/staff/playwright.config.ts` runs Chromium only, serially (`workers: 1`), with tests in `e2e/`.
 - **Two `webServer` entries:**
-  - **api:** `pnpm --filter @whitebank-lending/api migration:run && pnpm --filter @whitebank-lending/api start`, with `IDENTITY_MODE=simulated` and `PORT=<api>`.
+  - **api:** `pnpm --filter @whitebank-lending/api exec typeorm -d dist/db/data-source.js migration:run && pnpm --filter @whitebank-lending/api start`, with `IDENTITY_MODE=simulated` and `PORT=<api>`.
   - **staff:** `pnpm dev --port <staff>`, with `API_URL=http://localhost:<api>`.
 - **Ports.** It reads `.env.wt` from the repo root when that file exists (`process.loadEnvFile`) and uses `STAFF_PORT+5` and `API_PORT+5`. Otherwise it uses 3005 and 3006. That way it never collides with a running dev server or with another worktree's tests.
 - **Database.** The API's own `.env` or the CI env picks it: the worktree database locally, the service container in CI.
-- **turbo.json.** `@whitebank-lending/staff#test` depends on `@whitebank-lending/api#test` as well as `^build`. Both use the one Postgres, and this serialises their migration runs.
+- **turbo.json.** `@whitebank-lending/staff#test` depends on `@whitebank-lending/api#build` (the test server runs the built api and its migrations from `dist/`, so it never rebuilds while turbo builds) and `@whitebank-lending/api#test`, as well as `^build`. Both use the one Postgres, and this serialises their migration runs.
 - **CI.** `.github/workflows/ci.yml` adds `pnpm --filter @whitebank-lending/staff exec playwright install --with-deps chromium` before turbo.
 - **Scenario tests.** Each Scenario in `platform-staff-shell` gets one test named exactly after it.
   - "Visitor with a revoked session" signs in, reads `wb_session` from the browser context, and revokes it with `DELETE /v1/auth/sessions/current` against the api port.
@@ -153,6 +153,8 @@ From the #8 grill, 28 Nov 2026.
 - **Localisation is out of scope.** `LND-PLT-003` stays partial.
 
 ## Rejected
+
+- **Committing the `apps/staff/AGENTS.md` that `next dev` writes when run by an agent:** generated, and the bundled docs it points to are already reachable; it is gitignored.
 
 - **Wait for #7 before planning:** not needed, because #7 merged during the grill.
 - **`GET /v1/tenant` as a separate endpoint:** a second call on every page for one string.
