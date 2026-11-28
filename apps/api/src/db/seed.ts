@@ -3,6 +3,17 @@ import { CASE_ACTIONS, submittedAction, type CaseStage } from '../workflow';
 import dataSource from './data-source';
 
 const PHASE1_TENANT = '00000000-0000-4000-8000-000000000001';
+const PROTOTYPE_PERSONAS: [string, string, string, string, string[]][] = [
+  ['branch', 'Grace Lim', 'Branch officer', 'Quezon Avenue branch', ['branch']],
+  ['officer', 'Paolo Tan', 'Loan officer / credit analyst', 'Consumer credit', ['officer']],
+  ['approver', 'Rina Aquino', 'Approver', 'Authority ₱1,000,000 · grades A–C', ['approver']],
+  ['ops', 'Marco Bautista', 'Loan operations', 'Credit administration', ['ops']],
+  ['opssup', 'Ella Reyes', 'Loan operations supervisor', 'Booking checker', ['ops', 'opssup']],
+  ['collections', 'Jun Ramos', 'Collections', 'Collections team lead', ['collections']],
+  ['risk', 'Celia Ortiz', 'Credit risk manager', 'Credit policy', ['risk']],
+  ['compliance', 'Diane Yu', 'Compliance / audit', 'Read-only access', ['compliance']],
+  ['admin', 'Leo Santiago', 'Tenant administrator', 'Kalinaw Bank IT', ['admin']],
+];
 // The prototype's monthly add-on rates × 12, as nominal percent a year.
 const PL_V1_RATES = [
   ['A', '14.40'],
@@ -19,6 +30,16 @@ const PL_V1_RATES = [
 export async function seedDemoData(db: DataSource): Promise<void> {
   if (process.env.NODE_ENV === 'production') throw new Error('Demo seed is refused in production');
   await db.transaction(async (tx) => {
+    await tx.query(
+      `INSERT INTO "tenants" ("tenant_id", "name") VALUES ($1, 'Kalinaw Bank') ON CONFLICT DO NOTHING`,
+      [PHASE1_TENANT],
+    );
+    for (const [username, displayName, title, unit, roles] of PROTOTYPE_PERSONAS)
+      await tx.query(
+        `INSERT INTO "staff_users" ("tenant_id", "username", "display_name", "title", "unit", "roles")
+         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT ("username") DO NOTHING`,
+        [PHASE1_TENANT, username, displayName, title, unit, roles],
+      );
     await tx.query(
       `INSERT INTO "loan_products" ("tenant_id", "code", "version", "name", "core_product_code",
          "min_amount", "max_amount", "min_tenor_months", "max_tenor_months", "fee", "auto_approval_limit", "automation")
