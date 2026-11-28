@@ -1,6 +1,11 @@
+import { NestFactory } from '@nestjs/core';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import type { DataSource, EntityManager } from 'typeorm';
-import type { RuleSetParameters } from '../decisioning';
-import { CASE_ACTIONS, submittedAction, type CaseStage } from '../workflow';
+import { EventsModule } from '../common/events';
+import { money } from '../common/money';
+import { DecisioningModule, type RuleSetParameters } from '../decisioning';
+import { CONSENT_TYPES, IntakeModule, IntakeService, type SubmitApplicationInput } from '../intake';
+import { CASE_ACTIONS, submittedAction, WorkflowModule, type CaseStage } from '../workflow';
 import dataSource from './data-source';
 
 const PHASE1_TENANT = '00000000-0000-4000-8000-000000000001';
@@ -73,6 +78,103 @@ export async function seedDemoData(db: DataSource): Promise<void> {
     );
     for (const c of DEMO_CASES) await seedCase(tx, c);
   });
+  await seedDecidedCases(db);
+}
+
+const bornYearsAgo = (years: number) => {
+  const d = new Date();
+  d.setUTCFullYear(d.getUTCFullYear() - years);
+  return d.toISOString().slice(0, 10);
+};
+
+const consents = CONSENT_TYPES.map((type) => ({ type, termsVersion: 'v1' }));
+
+const DECIDED_PERSONAS: [string, string, CaseStage, () => SubmitApplicationInput][] = [
+  [
+    'F1',
+    'SYN-F1-PRIME',
+    'offer',
+    () => ({
+      productCode: 'PL',
+      amount: money('150000.00'),
+      tenorMonths: 24,
+      declaredMonthlyIncome: money('78000.00'),
+      fullName: 'Synthetic Applicant Three',
+      birthDate: bornYearsAgo(31),
+      disbursementAccountRef: 'SYN-ACCT-F1-0001',
+      channel: 'mobile',
+      consents,
+      cif: 'SYN-F1-PRIME',
+    }),
+  ],
+  [
+    'F6',
+    'SYN-F6-SANCTIONS',
+    'declined',
+    () => ({
+      productCode: 'PL',
+      amount: money('50000.00'),
+      tenorMonths: 12,
+      declaredMonthlyIncome: money('45000.00'),
+      fullName: 'Synthetic Applicant Four',
+      birthDate: bornYearsAgo(52),
+      disbursementAccountRef: 'SYN-ACCT-F6-0001',
+      channel: 'web',
+      consents,
+    }),
+  ],
+];
+
+async function seedDecidedCases(db: DataSource) {
+  // Raw rows seeded before the decided personas existed.
+  await db.query(`DELETE FROM "cases" WHERE "tenant_id" = $1 AND "application_id" = ANY($2)`, [
+    PHASE1_TENANT,
+    ['00000000-0000-4000-8000-00000000c003', '00000000-0000-4000-8000-00000000c004'],
+  ]);
+  // Not AppModule: its connection is DATABASE_URL, and the caller may seed another database.
+  const app = await NestFactory.createApplicationContext(
+    {
+      module: class DemoSeedModule {},
+      imports: [
+        TypeOrmModule.forRoot(db.options),
+        EventsModule,
+        IntakeModule,
+        DecisioningModule,
+        WorkflowModule,
+      ],
+    },
+    { logger: false },
+  );
+  try {
+    const intake = app.get(IntakeService);
+    const personas: [string, string, CaseStage][] = [];
+    for (const [label, customerRef, stage, input] of DECIDED_PERSONAS) {
+      const persona = input();
+      const [existing] = (await db.query(
+        `SELECT "id" FROM "applications" WHERE "tenant_id" = $1 AND "customer_ref" = $2 AND "full_name" = $3 LIMIT 1`,
+        [PHASE1_TENANT, customerRef, persona.fullName],
+      )) as { id: string }[];
+      const id = existing?.id ?? (await intake.submit(PHASE1_TENANT, customerRef, persona)).id;
+      personas.push([label, id, stage]);
+    }
+    // The bus delivers on setImmediate and the case moves only after DecisionMade.
+    const deadline = Date.now() + 10_000;
+    for (const [label, applicationId, stage] of personas) {
+      let reached: string | undefined;
+      while (reached !== stage) {
+        if (Date.now() > deadline)
+          throw new Error(`Demo seed: ${label} case reached ${reached ?? 'no case'}, not ${stage}`);
+        await new Promise((r) => setTimeout(r, 50));
+        const [row] = (await db.query(
+          `SELECT "stage" FROM "cases" WHERE "tenant_id" = $1 AND "application_id" = $2`,
+          [PHASE1_TENANT, applicationId],
+        )) as { stage: string }[];
+        reached = row?.stage;
+      }
+    }
+  } finally {
+    await app.close();
+  }
 }
 
 const DISBURSED_PATH: CaseStage[] = [
@@ -101,24 +203,6 @@ const DEMO_CASES = [
     'web',
     '2026-11-25T08:40:00+08:00',
     ['submitted', 'review'],
-  ],
-  [
-    'c003',
-    'Synthetic Applicant Three',
-    '80000.00',
-    12,
-    'mobile',
-    '2026-11-24T14:05:00+08:00',
-    ['submitted', 'offer'],
-  ],
-  [
-    'c004',
-    'Synthetic Applicant Four',
-    '50000.00',
-    12,
-    'web',
-    '2026-11-24T10:00:00+08:00',
-    ['submitted', 'declined'],
   ],
   [
     'c005',

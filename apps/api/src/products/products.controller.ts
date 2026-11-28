@@ -1,6 +1,6 @@
 import { Controller, Get, NotFoundException, Param } from '@nestjs/common';
 import { ApiNotFoundResponse, ApiOkResponse, ApiProperty, ApiTags } from '@nestjs/swagger';
-import { formatMoney, type Decimal } from '../common/money';
+import { formatMoney, formatRateKeepingPrecision } from '../common/money';
 import {
   CurrentChannel,
   CurrentStaff,
@@ -77,8 +77,6 @@ export class ProductDto {
   @ApiProperty({ type: [ProductRateDto], description: 'One rate per risk grade, A to E' })
   rates!: ProductRateDto[];
 }
-
-const formatRateKeepingPrecision = (d: Decimal) => d.toFixed(Math.max(2, d.decimalPlaces()));
 
 const toStaffDto = (p: ProductTerms): ProductDto => ({
   ...p,

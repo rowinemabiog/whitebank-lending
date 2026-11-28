@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Icon } from './icon';
 
 export function PageHeader({
@@ -7,9 +8,9 @@ export function PageHeader({
   description,
 }: {
   icon: string;
-  group?: string;
+  group?: ReactNode;
   title: string;
-  description?: string;
+  description?: ReactNode;
 }) {
   return (
     <div className="mb-[22px] flex items-start gap-4">

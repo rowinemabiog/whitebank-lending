@@ -391,6 +391,9 @@ describe('decisioning-decision-pipeline', () => {
         status: 'ok',
         providerMode: 'simulated',
       });
+    expect(formatMoney(record.recommendedAmount!)).toBe('150000.00');
+    expect(record.recommendedTenorMonths).toBe(24);
+    expect(formatMoney(record.recommendedAnnualRate!)).toBe('14.40');
     const stored = JSON.stringify(record);
     expect(stored).not.toContain(DISPLAY_NAME);
     expect(stored).not.toContain(birthDate);

@@ -1616,6 +1616,341 @@
           "stageAfter"
         ]
       },
+      "CaseConsentDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "credit_check",
+              "data_processing",
+              "terms"
+            ],
+            "example": "credit_check"
+          },
+          "termsVersion": {
+            "type": "string",
+            "example": "v1"
+          },
+          "recordedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "termsVersion",
+          "recordedAt"
+        ]
+      },
+      "CaseApplicationDto": {
+        "type": "object",
+        "properties": {
+          "customerRef": {
+            "type": "string",
+            "example": "SYN-F1-PRIME"
+          },
+          "declaredMonthlyIncome": {
+            "type": "string",
+            "example": "78000.00",
+            "description": "A decimal string"
+          },
+          "coreCustomerId": {
+            "type": "string",
+            "nullable": true,
+            "example": "SYN-F1-PRIME",
+            "description": "Core CIF; null for new to bank"
+          },
+          "consents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaseConsentDto"
+            }
+          }
+        },
+        "required": [
+          "customerRef",
+          "declaredMonthlyIncome",
+          "coreCustomerId",
+          "consents"
+        ]
+      },
+      "CaseRuleResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "age",
+              "sanctions",
+              "default",
+              "debt_to_income",
+              "income_verified",
+              "income_mismatch",
+              "bureau_file",
+              "fraud_identity",
+              "auto_approval_limit"
+            ],
+            "example": "sanctions"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "knockout",
+              "referral"
+            ]
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail",
+              "not_evaluated"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "example": "No match",
+            "description": "The actual value the rule saw"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "result",
+          "value"
+        ]
+      },
+      "CaseTriggerDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "DEBT_TO_INCOME",
+              "INCOME_NOT_VERIFIED",
+              "INCOME_MISMATCH",
+              "THIN_FILE",
+              "FRAUD_OR_IDENTITY",
+              "AMOUNT_ABOVE_LIMIT",
+              "SCORE_IN_REFERRAL_BAND",
+              "PROVIDER_UNAVAILABLE",
+              "AUTOMATION_NOT_LIVE",
+              "NO_RULE_SET"
+            ]
+          },
+          "detail": {
+            "type": "string",
+            "example": "Debt-to-income 45.0% is above 40.0%"
+          }
+        },
+        "required": [
+          "code",
+          "detail"
+        ]
+      },
+      "CaseScoreReasonDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "BUREAU_SCORE_HIGH"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "positive",
+              "negative"
+            ]
+          },
+          "staffText": {
+            "type": "string",
+            "description": "Staff-facing explanation"
+          }
+        },
+        "required": [
+          "code",
+          "direction",
+          "staffText"
+        ]
+      },
+      "CaseTermsDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "string",
+            "example": "150000.00",
+            "description": "A decimal string"
+          },
+          "tenorMonths": {
+            "type": "integer",
+            "example": 24
+          },
+          "annualRate": {
+            "type": "string",
+            "example": "14.40",
+            "description": "Nominal percent a year, a decimal string"
+          }
+        },
+        "required": [
+          "amount",
+          "tenorMonths",
+          "annualRate"
+        ]
+      },
+      "CaseCheckDto": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "credit-bureau",
+              "kyc",
+              "aml",
+              "fraud",
+              "income-verification"
+            ]
+          },
+          "providerMode": {
+            "type": "string",
+            "enum": [
+              "simulated",
+              "sandbox",
+              "live"
+            ],
+            "nullable": true,
+            "description": "Null when the provider was unavailable; anything but live is not real data"
+          },
+          "result": {
+            "type": "string",
+            "nullable": true,
+            "example": "Full file · score 780",
+            "description": "Null when the provider was unavailable"
+          },
+          "unavailableReason": {
+            "type": "string",
+            "nullable": true,
+            "example": "outage"
+          }
+        },
+        "required": [
+          "category",
+          "providerMode",
+          "result",
+          "unavailableReason"
+        ]
+      },
+      "CaseDecisionDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "referred",
+              "declined"
+            ]
+          },
+          "rulesOutcome": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "referred",
+              "declined"
+            ],
+            "nullable": true,
+            "description": "What the rules and bands gave; null without a rule set"
+          },
+          "decidedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ruleSetVersion": {
+            "type": "integer",
+            "nullable": true,
+            "example": 1
+          },
+          "modelVersion": {
+            "type": "string",
+            "nullable": true,
+            "example": "cold-start-v1"
+          },
+          "score": {
+            "type": "integer",
+            "nullable": true,
+            "example": 742
+          },
+          "grade": {
+            "type": "string",
+            "nullable": true,
+            "example": "A"
+          },
+          "probabilityOfDefault": {
+            "type": "string",
+            "nullable": true,
+            "example": "0.018",
+            "description": "A ratio, a decimal string"
+          },
+          "ruleResults": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaseRuleResultDto"
+            }
+          },
+          "triggers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaseTriggerDto"
+            }
+          },
+          "scoreReasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaseScoreReasonDto"
+            }
+          },
+          "borrowerReasonCodes": {
+            "example": [],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recommendedTerms": {
+            "nullable": true,
+            "description": "Null unless approved",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CaseTermsDto"
+              }
+            ]
+          },
+          "checks": {
+            "description": "One per check category",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaseCheckDto"
+            }
+          }
+        },
+        "required": [
+          "outcome",
+          "rulesOutcome",
+          "decidedAt",
+          "ruleSetVersion",
+          "modelVersion",
+          "score",
+          "grade",
+          "probabilityOfDefault",
+          "ruleResults",
+          "triggers",
+          "scoreReasons",
+          "borrowerReasonCodes",
+          "recommendedTerms",
+          "checks"
+        ]
+      },
       "CaseDetailDto": {
         "type": "object",
         "properties": {
@@ -1692,6 +2027,26 @@
             "items": {
               "$ref": "#/components/schemas/CaseActivityDto"
             }
+          },
+          "application": {
+            "nullable": true,
+            "description": "Null when the tenant holds no application for the case",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CaseApplicationDto"
+              }
+            ]
+          },
+          "decision": {
+            "nullable": true,
+            "description": "Null until decided",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CaseDecisionDto"
+              }
+            ]
           }
         },
         "required": [
@@ -1707,7 +2062,9 @@
           "stage",
           "submittedAt",
           "updatedAt",
-          "activity"
+          "activity",
+          "application",
+          "decision"
         ]
       },
       "OfferAcceptanceDto": {

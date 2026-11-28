@@ -1,11 +1,11 @@
+import Link from 'next/link';
 import { PageHeader } from '@/components/page-header';
 import { StagePill } from '@/components/stage-pill';
 import { Tabs } from '@/components/tabs';
 import { authed } from '@/lib/api';
-import type { components } from '@/lib/api-types';
+import { CHANNELS, peso, when } from '@/lib/format';
 import { requireRoute } from '@/lib/session';
 
-type Channel = components['schemas']['CaseDto']['channel'];
 type Status = 'open' | 'closed' | 'all';
 
 const TABS: [Status, string][] = [
@@ -13,27 +13,6 @@ const TABS: [Status, string][] = [
   ['closed', 'Closed'],
   ['all', 'All'],
 ];
-
-const CHANNELS: Record<Channel, string> = {
-  mobile: 'Mobile app',
-  web: 'Web app',
-  branch: 'Branch',
-  email_file: 'Email or file',
-};
-
-// Formats the decimal string itself, so money never becomes a JS number (ADR-0003 R2).
-const peso = new Intl.NumberFormat('en-PH', {
-  style: 'currency',
-  currency: 'PHP',
-  maximumFractionDigits: 0,
-});
-const when = new Intl.DateTimeFormat('en-PH', {
-  timeZone: 'Asia/Manila',
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-});
 
 export default async function AllApplications({ searchParams }: PageProps<'/apps'>) {
   const item = await requireRoute('apps');
@@ -73,7 +52,12 @@ export default async function AllApplications({ searchParams }: PageProps<'/apps
             {data.map((c) => (
               <tr key={c.id} className="border-b border-border-s last:border-0">
                 <td className="px-4 py-3">
-                  <b className="block text-text-strong">{c.displayName}</b>
+                  <Link
+                    href={`/case/${c.id}`}
+                    className="block font-bold text-text-strong hover:text-gold-700"
+                  >
+                    {c.displayName}
+                  </Link>
                   <small className="font-mono text-muted">{c.applicationId}</small>
                 </td>
                 <td className="px-4 py-3">
@@ -81,17 +65,13 @@ export default async function AllApplications({ searchParams }: PageProps<'/apps
                   <small className="block text-muted">{CHANNELS[c.channel]}</small>
                 </td>
                 <td className="px-4 py-3">
-                  <b className="block text-text-strong tabular-nums">
-                    {peso.format(c.amount as `${number}`)}
-                  </b>
+                  <b className="block text-text-strong tabular-nums">{peso(c.amount)}</b>
                   <small className="text-muted">{c.tenorMonths} months</small>
                 </td>
                 <td className="px-4 py-3">
                   <StagePill stage={c.stage} />
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap">
-                  {when.format(new Date(c.submittedAt))}
-                </td>
+                <td className="px-4 py-3 whitespace-nowrap">{when(c.submittedAt)}</td>
               </tr>
             ))}
             {data.length === 0 && (
