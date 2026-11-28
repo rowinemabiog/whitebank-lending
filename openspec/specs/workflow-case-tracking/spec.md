@@ -52,13 +52,19 @@ On `DecisionMade` for an application with a case in the event's tenant, the syst
 
 ### Requirement: Acceptance, signing and booking move the case (LND-WF-001)
 
-For an application with a case in the event's tenant, the system SHALL move the case from `offer` to `documentation` on `OfferAccepted`, from `documentation` to `booking` on `AgreementSigned`, from `booking` to `pending_checker` on `BookingSubmitted`, and from `pending_checker` to `disbursed` on `LoanBooked`.
+For an application with a case in the event's tenant, the system SHALL move the case from `offer` to `documentation` on `OfferAccepted`, from `offer` or `documentation` to `booking` on `AgreementSigned` (a signature also stands for the acceptance when `OfferAccepted` was lost), from `booking` to `pending_checker` on `BookingSubmitted`, and from `pending_checker` to `disbursed` on `LoanBooked`.
 
 #### Scenario: An approved case moves through to Disbursed
 
 - **GIVEN** the API is booted and tenant A has a case in stage `offer`
 - **WHEN** `OfferAccepted`, `AgreementSigned`, `BookingSubmitted` and `LoanBooked` are published in that order for tenant A for that application
 - **THEN** the case's stage is `disbursed`, and the case appears in the closed list
+
+#### Scenario: A signature on a case still in offer moves it to booking
+
+- **GIVEN** the API is booted and tenant A has a case in stage `offer`
+- **WHEN** `AgreementSigned` is published for tenant A for that application, with no `OfferAccepted` before it
+- **THEN** the case's stage is `booking`, and its last activity is `Agreement signed` from `offer` to `booking`
 
 ### Requirement: Events that do not fit the case change nothing (LND-WF-001)
 
@@ -94,13 +100,13 @@ The system SHALL add one activity entry when a case is created and one for each 
 
 - **GIVEN** the demo seed has run, and the seeded user `officer` is signed in
 - **WHEN** the user lists cases without a status
-- **THEN** the response is 200, contains the seeded cases in stages `submitted`, `review` and `offer`, and contains no case in stage `declined` or `disbursed`
+- **THEN** the response is 200, contains the seeded cases in stages `submitted`, `review`, `offer` and `booking`, and contains no case in stage `declined` or `disbursed`
 
 #### Scenario: All list returns every case
 
 - **GIVEN** the demo seed has run, and the seeded user `officer` is signed in
 - **WHEN** the user lists cases with status `all`
-- **THEN** the response is 200 and contains all five seeded cases, newest submission first
+- **THEN** the response is 200 and contains all six seeded cases, newest submission first
 
 #### Scenario: Unknown status is refused
 
@@ -142,13 +148,13 @@ Roles `branch`, `officer`, `approver` and `compliance` MAY call `GET /v1/cases` 
 
 ### Requirement: Demo cases outside production (LND-WF-001)
 
-The demo seed SHALL give the Phase 1 tenant five synthetic cases with their activity: `Synthetic Applicant One` (`submitted`), `Synthetic Applicant Two` (`review`), `Synthetic Applicant Three` (`offer`), `Synthetic Applicant Four` (`declined`) and `Synthetic Applicant Five` (`disbursed`). Running the seed again SHALL change nothing.
+The demo seed SHALL give the Phase 1 tenant six synthetic cases with their activity: `Synthetic Applicant One` (`submitted`), `Synthetic Applicant Two` (`review`), `Synthetic Applicant Three` (`offer`), `Synthetic Applicant Four` (`declined`), `Synthetic Applicant Five` (`disbursed`) and `Synthetic Applicant Eleven` (`booking`, its documents signed). Running the seed again SHALL change nothing.
 
 #### Scenario: Demo seed runs again without duplicate cases
 
 - **GIVEN** the demo seed has run, and the seeded user `officer` is signed in
 - **WHEN** the demo seed runs again and the user lists cases with status `all`
-- **THEN** the list contains each of the five seeded applicants exactly once
+- **THEN** the list contains each of the six seeded applicants exactly once
 
 ### Requirement: All applications screen (LND-WF-001)
 
@@ -158,7 +164,7 @@ The staff `apps` screen ("All applications") SHALL list the signed-in user's ten
 
 - **GIVEN** the demo seed has run, and the seeded user `officer` is signed in
 - **WHEN** they open All applications
-- **THEN** the In progress tab is selected and the table shows `Synthetic Applicant One`, `Two` and `Three` with stages Submitted, Review and Offer, and does not show `Synthetic Applicant Four` or `Five`
+- **THEN** the In progress tab is selected and the table shows `Synthetic Applicant One`, `Two`, `Three` and `Eleven` with stages Submitted, Review, Offer and Booking, and does not show `Synthetic Applicant Four` or `Five`
 
 #### Scenario: Closed tab shows declined and disbursed cases
 
@@ -170,4 +176,4 @@ The staff `apps` screen ("All applications") SHALL list the signed-in user's ten
 
 - **GIVEN** the demo seed has run, and the seeded user `officer` is signed in
 - **WHEN** they open All applications and choose All
-- **THEN** the table shows all five seeded applicants, with `Synthetic Applicant One` showing Personal loan, Mobile app, ₱150,000 and 24 months
+- **THEN** the table shows all six seeded applicants, with `Synthetic Applicant One` showing Personal loan, Mobile app, ₱150,000 and 24 months
