@@ -73,7 +73,7 @@ export const PERSONAS: Record<string, Persona> = {
         ratioOfDeclared: '1',
         source: 'payroll',
         employer: 'Lumen Health Systems',
-        monthsOfHistory: 24,
+        monthsOfHistory: 72,
       },
     },
     esignature: { delayMs: 100 },

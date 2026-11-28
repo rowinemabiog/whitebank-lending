@@ -157,7 +157,7 @@ A decision record SHALL NOT be updated or deleted once stored.
 - **WHEN** the database is asked to update or delete that decision record
 - **THEN** both are refused, and the record is unchanged
 
-### Requirement: Decision record read by its tenant only (LND-NFR-011)
+### Requirement: Decision record read by its tenant only (LND-NFR-007)
 
 The system SHALL return an application's decision record in-process only for the application's own tenant, and nothing for any other tenant.
 

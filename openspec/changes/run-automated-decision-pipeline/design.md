@@ -107,7 +107,7 @@ There are no foreign keys: modules don't share tables, and test suites delete th
 
 ### Decision record
 
-- `facts`: `{ asOf, ageYears, amount, tenorMonths, declaredMonthlyIncome, verifiedMonthlyIncome, employmentMonths, bureauFile, bureauScore, monthlyInstallments, worstDelinquencyDays, debtToIncome, incomeMismatch }`. Money and ratios are decimal strings, and a fact whose check was unavailable is null.
+- `facts`: `{ asOf, ageYears, amount, tenorMonths, declaredMonthlyIncome, verifiedMonthlyIncome, employmentMonths, bureauFile, bureauScore, monthlyInstallments, worstDelinquencyDays, debtToIncome, incomeMismatch, amlMatchLists, fraudRisk, kycOutcome }`. Money and ratios are decimal strings, and a fact whose check was unavailable is null.
 - `checks`: one entry per category. An entry is `{ status: 'ok', providerMode, result }`, where `result` is the provider result with Decimals as strings, or `{ status: 'unavailable', reason }`.
 
 The provider modes asked for by `LND-IH-008` are each entry's `providerMode`. The entity maps `probability_of_default` with `numericTransformer`.
@@ -141,7 +141,8 @@ The provider modes asked for by `LND-IH-008` are each entry's `providerMode`. Th
 
 ## Risks / Trade-offs
 
-- `DecisionMade` can overtake workflow's case creation when every provider answers at once. Workflow then logs a warning and the case stays Submitted. → In practice the provider round trips are slower than workflow's single transaction. The outbox or sweeper of ADR-0005 closes this gap.
+- In-flight decisions are awaited only on `app.close()`: `main.ts` does not call `enableShutdownHooks()`, so a SIGTERM during a decision loses it and the case stays Submitted. → Within the loss ADR-0005 accepts; the outbox or sweeper closes it.
+- A rule set whose parameters are missing or mistyped is treated as no rule set (`NO_RULE_SET`, referred, unscored), so a bad configuration never skips a rule.
 - A crash between submission and decision leaves the application undecided (ADR-0005, at most once). → Same upgrade path.
 - An outage referral is never retried. → A human reviews it. Automatic re-decisioning is a later change, and it must relax the one-record-per-application constraint.
 - The record holds personal data (age, income, employer, bureau loans, AML matches) with no retention rule yet. → Display name and birth date are left out, and `LND-CMP-004` will define retention. A retention job must drop or replace the immutability trigger in a new migration.

@@ -1,4 +1,5 @@
 import type { DataSource, EntityManager } from 'typeorm';
+import type { RuleSetParameters } from '../decisioning';
 import { CASE_ACTIONS, submittedAction, type CaseStage } from '../workflow';
 import dataSource from './data-source';
 
@@ -22,6 +23,16 @@ const PL_V1_RATES = [
   ['D', '21.60'],
   ['E', '24.00'],
 ];
+
+export const PL_RULE_SET_V1: RuleSetParameters = {
+  minAge: 21,
+  maxAge: 65,
+  defaultDelinquencyDays: 90,
+  maxDebtToIncome: '0.40',
+  maxIncomeMismatch: '0.15',
+  approveFrom: 700,
+  declineBelow: 600,
+};
 
 /**
  * Synthetic demo data for development, demos and tests. Never production (PRD 9.5): migrations
@@ -55,6 +66,11 @@ export async function seedDemoData(db: DataSource): Promise<void> {
          ON CONFLICT DO NOTHING`,
         [PHASE1_TENANT, grade, rate],
       );
+    await tx.query(
+      `INSERT INTO "rule_sets" ("tenant_id", "product_code", "version", "parameters")
+       VALUES ($1, 'PL', 1, $2) ON CONFLICT DO NOTHING`,
+      [PHASE1_TENANT, JSON.stringify(PL_RULE_SET_V1)],
+    );
     for (const c of DEMO_CASES) await seedCase(tx, c);
   });
 }
