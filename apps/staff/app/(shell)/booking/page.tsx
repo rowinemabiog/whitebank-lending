@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { Card } from '@/components/card';
 import { PageHeader } from '@/components/page-header';
@@ -24,9 +25,40 @@ async function submit(formData: FormData) {
   revalidatePath('/booking');
 }
 
+const APPROVAL_ERRORS: Record<number, keyof typeof ERROR_TEXT> = {
+  403: 'maker',
+  404: 'stale',
+  409: 'stale',
+  422: 'checklist',
+  503: 'core',
+};
+const ERROR_TEXT = {
+  maker: 'You prepared this booking; a different user must approve it.',
+  core: 'Core banking is unavailable. Nothing was disbursed; the booking is still waiting for checker.',
+  checklist: 'The checklist no longer passes; nothing was booked.',
+  stale: 'This booking is no longer waiting for approval; nothing was booked.',
+};
+
+async function approve(formData: FormData) {
+  'use server';
+  const applicationId = String(formData.get('applicationId'));
+  const { response } = await (
+    await authed()
+  ).POST('/v1/bookings/{applicationId}/approval', { params: { path: { applicationId } } });
+  const error = APPROVAL_ERRORS[response.status];
+  if (!response.ok && !error)
+    throw new Error(`POST booking approval failed with ${response.status}`);
+  revalidatePath('/booking');
+  redirect(
+    `/booking?application=${encodeURIComponent(applicationId)}${error ? `&error=${error}` : ''}`,
+  );
+}
+
 export default async function Booking({ searchParams }: PageProps<'/booking'>) {
   const item = await requireRoute('booking');
-  const canSubmit = (await getMe()).roles.includes('ops');
+  const { roles } = await getMe();
+  const canSubmit = roles.includes('ops');
+  const checker = roles.includes('opssup');
   const api = await authed();
   const [ready, pending] = await Promise.all([
     api.GET('/v1/bookings/ready'),
@@ -36,8 +68,15 @@ export default async function Booking({ searchParams }: PageProps<'/booking'>) {
   if (!pending.data)
     throw new Error(`GET /v1/bookings/pending failed with ${pending.response.status}`);
 
-  const param = (await searchParams).application;
-  const selected = (typeof param === 'string' && param) || ready.data[0]?.applicationId;
+  const { application: param, error } = await searchParams;
+  const selected =
+    (typeof param === 'string' && param) ||
+    (checker ? pending.data[0]?.applicationId : undefined) ||
+    ready.data[0]?.applicationId;
+  const alert =
+    typeof error === 'string' &&
+    Object.hasOwn(ERROR_TEXT, error) &&
+    ERROR_TEXT[error as keyof typeof ERROR_TEXT];
   const checklist = selected
     ? await api.GET('/v1/bookings/{applicationId}/checklist', {
         params: { path: { applicationId: selected } },
@@ -57,6 +96,14 @@ export default async function Booking({ searchParams }: PageProps<'/booking'>) {
         title={item.label}
         description="Approved and signed loans ready to be created in core banking. A loan operations supervisor checks every booking."
       />
+      {alert && (
+        <p
+          role="alert"
+          className="mb-3.5 rounded-md border border-red-700 bg-red-050 px-4 py-3 text-[13px] text-red-700"
+        >
+          {alert}
+        </p>
+      )}
       <div className="grid items-start gap-3.5 lg:grid-cols-[minmax(0,1.4fr)_minmax(320px,1fr)]">
         <div className="grid min-w-0 gap-3.5">
           <Card title="Ready to book" flush>
@@ -81,7 +128,7 @@ export default async function Booking({ searchParams }: PageProps<'/booking'>) {
               selected={selected}
             />
           </Card>
-          <Card title="Waiting for checker" flush>
+          <Card title={checker ? 'Waiting for your check' : 'Waiting for checker'} flush>
             <Table
               head={['Applicant', 'Amount', 'Maker', 'Key']}
               empty="None"
@@ -107,8 +154,10 @@ export default async function Booking({ searchParams }: PageProps<'/booking'>) {
           </Card>
         </div>
         {checklist?.data ? (
-          <Card title={`Pre-booking checklist · ${name}`}>
-            <ChecklistBody checklist={checklist.data} canSubmit={canSubmit} />
+          <Card
+            title={`${checklist.data.booking && !checklist.data.booking.bookedAt ? 'Booking check' : 'Pre-booking checklist'} · ${name}`}
+          >
+            <ChecklistBody checklist={checklist.data} canSubmit={canSubmit} canApprove={checker} />
           </Card>
         ) : (
           <Card title="Pre-booking checklist">
@@ -123,7 +172,18 @@ export default async function Booking({ searchParams }: PageProps<'/booking'>) {
   );
 }
 
-function ChecklistBody({ checklist: c, canSubmit }: { checklist: Checklist; canSubmit: boolean }) {
+function ChecklistBody({
+  checklist: c,
+  canSubmit,
+  canApprove,
+}: {
+  checklist: Checklist;
+  canSubmit: boolean;
+  canApprove: boolean;
+}) {
+  const detail = (label: string) => c.items.find((i) => i.label === label)?.detail;
+  const terms = detail('Approvals complete');
+  const account = detail('Disbursement account present');
   return (
     <>
       <ul aria-label="Checklist">
@@ -143,12 +203,41 @@ function ChecklistBody({ checklist: c, canSubmit }: { checklist: Checklist; canS
           </li>
         ))}
       </ul>
-      {c.booking ? (
-        <p className="mt-3 rounded-md border border-border bg-lav px-4 py-3 text-[13px]">
-          <b>Waiting for checker.</b> Submitted by {c.booking.makerName}, idempotency key{' '}
-          <span className="font-mono">{c.booking.idempotencyKey}</span>. A loan operations
-          supervisor must approve before the loan is created in core.
+      {c.booking?.bookedAt ? (
+        <p className="mt-3 rounded-md border border-green-700 bg-green-050 px-4 py-3 text-[13px]">
+          <b>Booked in core:</b> <span className="font-mono">{c.booking.coreLoanReference}</span> (
+          {c.booking.providerMode}
+          ). Disbursed to <span className="font-mono">{account}</span>, reference{' '}
+          <span className="font-mono">{c.booking.disbursementReference}</span>. Approved by{' '}
+          {c.booking.checkerName}.
         </p>
+      ) : c.booking ? (
+        <>
+          <p className="mt-3 rounded-md border border-border bg-lav px-4 py-3 text-[13px]">
+            <b>Waiting for checker.</b> Submitted by {c.booking.makerName}, idempotency key{' '}
+            <span className="font-mono">{c.booking.idempotencyKey}</span>. A loan operations
+            supervisor must approve before the loan is created in core.
+          </p>
+          {canApprove ? (
+            <form action={approve} className="mt-3">
+              <p className="mb-3 text-[13px] text-muted">
+                Creates the loan account in core with the approved terms ({terms}) and releases the
+                funds.
+              </p>
+              <input type="hidden" name="applicationId" value={c.applicationId} />
+              <button
+                type="submit"
+                className="cursor-pointer rounded-sm border border-ink-800 bg-ink-800 px-3 py-1.5 text-[13px] font-bold text-white hover:bg-ink-900"
+              >
+                Approve and book
+              </button>
+            </form>
+          ) : (
+            <p className="mt-3 text-[13px] text-muted">
+              A loan operations supervisor approves bookings.
+            </p>
+          )}
+        </>
       ) : (
         canSubmit && (
           <form action={submit} className="mt-3">

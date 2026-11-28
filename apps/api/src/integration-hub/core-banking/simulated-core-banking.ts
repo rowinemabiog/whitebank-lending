@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Decimal } from '../../common/money';
 import { PERSONAS } from '../simulated/personas';
 import {
@@ -5,12 +6,19 @@ import {
   CoreCustomer,
   CoreProductNotFound,
   CoreUnavailable,
+  Disbursement,
+  DisbursementRequest,
+  LoanAccount,
+  LoanAccountRequest,
   Quote,
   QuoteLine,
 } from './core-banking';
 
 // Synthetic catalogue (LND-IH-007). SIM-OUTAGE is reserved: it always fails as unavailable.
 const METHODS: Record<string, 'add-on' | 'annuity'> = { 'SIM-PL': 'add-on', 'SIM-HL': 'annuity' };
+
+const reference = (prefix: string, key: string) =>
+  `${prefix}-${createHash('sha256').update(key).digest('hex').slice(0, 10).toUpperCase()}`;
 
 const round2 = (d: Decimal) => d.toDecimalPlaces(2);
 // Rounded down, so the last line takes a small positive remainder and no balance goes negative.
@@ -71,6 +79,21 @@ export class SimulatedCoreBanking extends CoreBankingClient {
       totalRepayable: principal.plus(totalInterest),
       eir: eir(principal, schedule),
       schedule,
+    };
+  }
+
+  async createLoanAccount(request: LoanAccountRequest): Promise<LoanAccount> {
+    if (request.settlementAccountRef === 'SYN-ACCT-OUTAGE') throw new CoreUnavailable();
+    return {
+      providerMode: 'simulated',
+      loanReference: reference('SIM-LN', request.idempotencyKey),
+    };
+  }
+
+  async disburse(request: DisbursementRequest): Promise<Disbursement> {
+    return {
+      providerMode: 'simulated',
+      disbursementReference: reference('SIM-DSB', request.idempotencyKey),
     };
   }
 }

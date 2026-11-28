@@ -42,6 +42,39 @@ export interface CoreCustomer {
   depositAccounts: DepositAccount[];
 }
 
+/** A loan account core is asked to open with the accepted terms (LND-BKG-002). */
+export interface LoanAccountRequest {
+  /** The same key always returns the same account (LND-BKG-004). */
+  idempotencyKey: string;
+  borrowerRef: string;
+  coreProductCode: string;
+  principal: Decimal;
+  tenorMonths: number;
+  /** Nominal percent a year, as in `quote`. */
+  annualRate: Decimal;
+  /** The deposit account the loan settles to and collects from. */
+  settlementAccountRef: string;
+}
+
+export interface LoanAccount {
+  providerMode: ProviderMode;
+  loanReference: string;
+}
+
+/** Funds released from a loan account to a deposit account (LND-BKG-003). */
+export interface DisbursementRequest {
+  /** The same key always returns the same disbursement (LND-BKG-004). */
+  idempotencyKey: string;
+  loanReference: string;
+  amount: Decimal;
+  toAccountRef: string;
+}
+
+export interface Disbursement {
+  providerMode: ProviderMode;
+  disbursementReference: string;
+}
+
 /** Core banking as lending sees it (ADR-0003 R1). Inject this class; the module picks the provider. */
 export abstract class CoreBankingClient {
   /** The customer core knows by this CIF, or null when core does not know it. */
@@ -54,6 +87,10 @@ export abstract class CoreBankingClient {
     tenorMonths: number,
     annualRate: Decimal,
   ): Promise<Quote>;
+
+  abstract createLoanAccount(request: LoanAccountRequest): Promise<LoanAccount>;
+
+  abstract disburse(request: DisbursementRequest): Promise<Disbursement>;
 }
 
 export class CoreUnavailable extends ServiceUnavailableException {

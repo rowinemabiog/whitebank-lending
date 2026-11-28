@@ -14,15 +14,18 @@ import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiHeader,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiProperty,
+  ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { formatMoney } from '../common/money';
+import type { ProviderMode } from '../integration-hub';
 import { CurrentStaff, Roles, type StaffPrincipal } from '../platform';
 import type { Booking } from './booking.entity';
 import { BookingsService } from './bookings.service';
@@ -44,6 +47,30 @@ export class BookingDto {
 
   @ApiProperty({ format: 'date-time' })
   submittedAt!: Date;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Ella Reyes',
+    description: 'Null until booked',
+  })
+  checkerName!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'SIM-LN-3F9A0C21B7' })
+  coreLoanReference!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'SIM-DSB-81D2E64F0A' })
+  disbursementReference!: string | null;
+
+  @ApiProperty({
+    enum: ['simulated', 'sandbox', 'live'],
+    nullable: true,
+    description: 'The core provider that booked the loan (LND-IH-008)',
+  })
+  providerMode!: ProviderMode | null;
+
+  @ApiProperty({ type: Date, format: 'date-time', nullable: true })
+  bookedAt!: Date | null;
 }
 
 export class ReadyCaseDto {
@@ -106,6 +133,11 @@ const toBookingDto = (b: Booking): BookingDto => ({
   makerName: b.makerName,
   idempotencyKey: b.idempotencyKey,
   submittedAt: b.submittedAt,
+  checkerName: b.checkerName,
+  coreLoanReference: b.coreLoanReference,
+  disbursementReference: b.disbursementReference,
+  providerMode: b.providerMode,
+  bookedAt: b.bookedAt,
 });
 
 @ApiTags('bookings')
@@ -146,6 +178,26 @@ export class BookingsController {
     const c = await this.bookings.checklist(staff.tenantId, id);
     if (!c) throw new NotFoundException('Application not found');
     return { ...c, booking: c.booking && toBookingDto(c.booking) };
+  }
+
+  @Post(':applicationId/approval')
+  @Roles('opssup')
+  @ApiCreatedResponse({ type: BookingDto, description: 'Booked in core and disbursed' })
+  @ApiOkResponse({ type: BookingDto, description: 'Already booked; nothing was booked again' })
+  @ApiForbiddenResponse({ description: 'Not a loan operations supervisor, or the maker' })
+  @ApiNotFoundResponse({ description: 'The tenant has no application with this id' })
+  @ApiConflictResponse({ description: 'No booking was submitted for this application' })
+  @ApiUnprocessableEntityResponse({ description: 'Checklist not passed; errors lists the items' })
+  @ApiServiceUnavailableResponse({ description: 'Core banking is unavailable; nothing was stored' })
+  async approve(
+    @Param('applicationId', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) id: string,
+    @CurrentStaff() staff: StaffPrincipal,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<BookingDto> {
+    const result = await this.bookings.approve(staff, id);
+    if (!result) throw new NotFoundException('Application not found');
+    res.status(result.created ? HttpStatus.CREATED : HttpStatus.OK);
+    return toBookingDto(result.booking);
   }
 
   @Post(':applicationId')

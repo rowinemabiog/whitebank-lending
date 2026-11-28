@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Loan operations' pre-booking step for signed cases: the list of cases ready to book, the live four-item pre-booking checklist (approvals, signed documents, KYC, disbursement account), the maker's idempotent submission that publishes `BookingSubmitted` and moves the case to Pending checker, the waiting-for-checker list, role and tenant limits, and the staff `booking` page. The checker's approval and core booking follow in a later capability.
+Loan operations' pre-booking step for signed cases: the list of cases ready to book, the live four-item pre-booking checklist (approvals, signed documents, KYC, disbursement account), the maker's idempotent submission that publishes `BookingSubmitted` and moves the case to Pending checker, the waiting-for-checker list, role and tenant limits, and the staff `booking` page. The checker's approval and core booking are in `booking-core-booking`.
 
 ## Requirements
 
@@ -95,7 +95,7 @@ When any checklist item fails, `POST /v1/bookings/{applicationId}` SHALL return 
 
 ### Requirement: Booking routes are limited to loan operations and their tenant (LND-WF-005)
 
-Role `ops` MAY call every booking route. Role `compliance` MAY call the booking GET routes. Any other role SHALL get a 403 problem. An application that is unknown or belongs to another tenant SHALL get a 404 problem, and SHALL be neither checked nor submitted.
+Role `ops` MAY call every booking route except the checker's approval, which only role `opssup` MAY call (see `booking-core-booking`). Role `compliance` MAY call the booking GET routes. Any other role SHALL get a 403 problem. An application that is unknown or belongs to another tenant SHALL get a 404 problem, and SHALL be neither checked nor submitted.
 
 #### Scenario: A non-ops role gets 403
 
@@ -111,7 +111,7 @@ Role `ops` MAY call every booking route. Role `compliance` MAY call the booking 
 
 ### Requirement: Booking screen (LND-BKG-001)
 
-The staff `booking` page SHALL show a Ready to book table (applicant name and application id, product, amount), the checklist of the selected case (the first ready case when none is selected) with each item's label, pass or fail mark and detail, a "Submit booking for checker" button disabled until every item passes, and a Waiting for checker table (applicant, amount, maker, key). An empty table SHALL say `Nothing ready to book` or `None`.
+The staff `booking` page SHALL show a Ready to book table (applicant and application id, product, amount), the selected case's checklist (label, pass or fail, detail), a "Submit booking for checker" button disabled until every item passes, and a Waiting for checker table (applicant, amount, maker, key). It SHALL select the first ready case by default; `opssup` users get the checker's view of `booking-core-booking`. An empty table SHALL say `Nothing ready to book` or `None`.
 
 #### Scenario: Booking screen shows a ready case with its passing checklist
 

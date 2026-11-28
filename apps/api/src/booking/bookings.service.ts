@@ -1,10 +1,16 @@
-import { ConflictException, Injectable, UnprocessableEntityException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { DataSource, In } from 'typeorm';
 import { EventBus } from '../common/events';
 import { formatAmount } from '../common/money';
 import { DecisionsService } from '../decisioning';
 import { DocumentsService } from '../documents';
 import { IntakeService } from '../intake';
+import { CoreBankingClient } from '../integration-hub';
 import type { StaffPrincipal } from '../platform';
 import { OffersService } from '../self-service';
 import { CasesService } from '../workflow';
@@ -39,6 +45,7 @@ export class BookingsService {
     private readonly documents: DocumentsService,
     private readonly decisions: DecisionsService,
     private readonly cases: CasesService,
+    private readonly core: CoreBankingClient,
   ) {}
 
   ready(tenantId: string) {
@@ -57,6 +64,10 @@ export class BookingsService {
   }
 
   async checklist(tenantId: string, applicationId: string): Promise<Checklist | null> {
+    return (await this.inspect(tenantId, applicationId))?.checklist ?? null;
+  }
+
+  private async inspect(tenantId: string, applicationId: string) {
     const application = await this.intake.get(tenantId, applicationId);
     if (!application) return null;
     const [offer, docs, decision, booking] = await Promise.all([
@@ -93,7 +104,13 @@ export class BookingsService {
         'No disbursement account',
       ),
     ];
-    return { applicationId, ready: items.every((i) => i.passed), items, booking };
+    const checklist: Checklist = {
+      applicationId,
+      ready: items.every((i) => i.passed),
+      items,
+      booking,
+    };
+    return { application, offer, checklist };
   }
 
   async submit(
@@ -130,6 +147,65 @@ export class BookingsService {
       return { booking: replay(booking, idempotencyKey), created: false };
     this.bus.publish('BookingSubmitted', tenantId, { applicationId, bookingId: booking.id });
     return { booking, created: true };
+  }
+
+  async approve(
+    staff: StaffPrincipal,
+    applicationId: string,
+  ): Promise<{ booking: Booking; created: boolean } | null> {
+    const { tenantId } = staff;
+    const inspected = await this.inspect(tenantId, applicationId);
+    if (!inspected) return null;
+    const { application, offer, checklist } = inspected;
+    const { booking } = checklist;
+    if (!booking) throw new ConflictException('This application has no booking to approve');
+    if (booking.makerUserId === staff.userId)
+      throw new ForbiddenException('You prepared this booking; a different user must approve it');
+    if (booking.bookedAt) return { booking, created: false };
+    if (!checklist.ready || !offer)
+      throw new UnprocessableEntityException(
+        checklist.items.filter((i) => !i.passed).map((i) => i.label),
+      );
+
+    const account = await this.core.createLoanAccount({
+      idempotencyKey: `${booking.id}-account`,
+      borrowerRef: application.customerRef,
+      coreProductCode: offer.coreProductCode,
+      principal: offer.amount,
+      tenorMonths: offer.tenorMonths,
+      annualRate: offer.annualRate,
+      settlementAccountRef: application.disbursementAccountRef,
+    });
+    const disbursement = await this.core.disburse({
+      idempotencyKey: `${booking.id}-disbursement`,
+      loanReference: account.loanReference,
+      amount: offer.amount,
+      toAccountRef: application.disbursementAccountRef,
+    });
+    const { affected } = await this.db
+      .createQueryBuilder()
+      .update(Booking)
+      .set({
+        checkerUserId: staff.userId,
+        checkerName: staff.displayName,
+        coreLoanReference: account.loanReference,
+        disbursementReference: disbursement.disbursementReference,
+        providerMode: disbursement.providerMode,
+        bookedAt: () => 'now()',
+      })
+      .where('id = :id AND tenant_id = :tenantId AND booked_at IS NULL', {
+        id: booking.id,
+        tenantId,
+      })
+      .execute();
+    const booked = (await this.find(tenantId, applicationId))!;
+    if (!affected) return { booking: booked, created: false };
+    this.bus.publish('LoanBooked', tenantId, {
+      applicationId,
+      bookingId: booked.id,
+      coreLoanReference: booked.coreLoanReference!,
+    });
+    return { booking: booked, created: true };
   }
 
   private find(tenantId: string, applicationId: string) {
