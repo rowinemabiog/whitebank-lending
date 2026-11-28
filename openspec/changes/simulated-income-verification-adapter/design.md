@@ -33,7 +33,7 @@ export abstract class IncomeVerificationClient {
 }
 ```
 
-`verificationProblems(value)` names each break: providerMode missing or unknown; outcome neither verified nor unverified; for verified, `verifiedMonthlyIncome` not a `Decimal` above 0 with at most 2 decimals, `source` not in the enum, `employer` not a non-empty string, `monthsOfHistory` not a whole number of at least 1. `isIncomeVerification` = no problems.
+`reportProblems(value)` names each break: providerMode missing or unknown; outcome neither verified nor unverified; for verified, `verifiedMonthlyIncome` not a `Decimal` above 0 with at most 2 decimals, `source` not in the enum, `employer` not a non-empty string, `monthsOfHistory` not a whole number of at least 1. `isIncomeVerification` = no problems.
 
 **Why** `Decimal` objects, not the issue's "Decimal string": the bureau's `ActiveLoan` carries `Decimal`, and ADR-0003 R2 keeps money as `Decimal` inside the API; strings are only the JSON form.
 
@@ -44,8 +44,8 @@ export interface IncomeBehaviour {
   delayMs?: number;
   fail?: 'outage' | 'timeout' | 'malformed';
   record?: {
-    ratio: string;
-    source: 'payroll' | 'employer' | 'government-record';
+    ratioOfDeclared: string;
+    source: IncomeSource;
     employer: string;
     monthsOfHistory: number;
   };
@@ -54,18 +54,18 @@ export interface IncomeBehaviour {
 
 `Persona` gains `income?: IncomeBehaviour`.
 
-| Ref                                            | Income block                                                                                                         |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `SYN-F1-PRIME`                                 | `{ delayMs: 120, record: { ratio: '1', source: 'payroll', employer: 'Lumen Health Systems', monthsOfHistory: 24 } }` |
-| `SYN-INCOME-MISMATCH` (new)                    | `{ record: { ratio: '0.75', source: 'employer', employer: 'Meridian Logistics Inc.', monthsOfHistory: 18 } }`        |
-| `SYN-NO-INCOME-RECORD` (new)                   | none                                                                                                                 |
-| `SYN-OUTAGE` / `SYN-TIMEOUT` / `SYN-MALFORMED` | `{ fail: 'outage' }` / `{ fail: 'timeout' }` / `{ fail: 'malformed' }`                                               |
+| Ref                                            | Income block                                                                                                                   |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `SYN-F1-PRIME`                                 | `{ delayMs: 120, record: { ratioOfDeclared: '1', source: 'payroll', employer: 'Lumen Health Systems', monthsOfHistory: 24 } }` |
+| `SYN-INCOME-MISMATCH` (new)                    | `{ record: { ratioOfDeclared: '0.75', source: 'employer', employer: 'Meridian Logistics Inc.', monthsOfHistory: 18 } }`        |
+| `SYN-NO-INCOME-RECORD` (new)                   | none                                                                                                                           |
+| `SYN-OUTAGE` / `SYN-TIMEOUT` / `SYN-MALFORMED` | `{ fail: 'outage' }` / `{ fail: 'timeout' }` / `{ fail: 'malformed' }`                                                         |
 
 Employer names are the prototype's fictional ones (PRD 9.5).
 
 ### Simulator (`simulated-income-verification.ts`)
 
-No income block → `{ outcome: 'unverified', providerMode: 'simulated' }`. Otherwise sleep `delayMs`, then on `fail`: outage throws `ProviderUnavailable('income-verification', 'outage')`, timeout returns a never-settling promise, malformed returns `{ outcome: 'verified', providerMode: 'simulated', verifiedMonthlyIncome: 78000, source: 'bank' }`. Else verified with `declaredMonthlyIncome.times(ratio).toDecimalPlaces(2, Decimal.ROUND_DOWN)`.
+No income block → `{ outcome: 'unverified', providerMode: 'simulated' }`. Otherwise sleep `delayMs`, then on `fail`: outage throws `ProviderUnavailable('income-verification', 'outage')`, timeout returns a never-settling promise, malformed returns `{ outcome: 'verified', providerMode: 'simulated', verifiedMonthlyIncome: 78000, source: 'bank' }`. Else verified with `declaredMonthlyIncome.times(ratioOfDeclared).toDecimalPlaces(2, Decimal.ROUND_DOWN)`.
 
 ### Guard, providers, module
 
@@ -73,13 +73,13 @@ No income block → `{ outcome: 'unverified', providerMode: 'simulated' }`. Othe
 
 ### Conformance (`income-verification.conformance.ts`)
 
-`runIncomeVerificationConformance(client, { verified, unverified }, expectedMode)` calls each subject with declared income `50000.00`, collects `verificationProblems`, a wrong mode label, and a wrong outcome. It does not compare verified with declared. Exported from `index.ts` with `IncomeConformanceSubjects`.
+`runIncomeVerificationConformance(client, { verified, unverified }, expectedMode)` calls each subject with declared income `50000.00`, collects `reportProblems`, a wrong mode label, and a wrong outcome. It does not compare verified with declared. Exported from `index.ts` with `IncomeConformanceSubjects`.
 
 ## Decisions
 
 - **Wave 1 source is this adapter only.** Why: core salary credits need the behavioural-data interface (PRD 9.3), which does not exist yet; #18 needs one figure.
 - **Contract as above, money as `Decimal`, `monthsOfHistory` ≥ 1.** Why: matches the bureau and ADR-0003; a verified figure with no history is not a verification.
-- **Mismatch = declared × 0.75, rounded down.** Why: always more than 15% below for any declared amount, deterministic.
+- **Mismatch = declared × 0.75, rounded down.** Why: always more than 15% below for any declared amount of at least 0.02, deterministic. Declared income must be above 0 (intake validates); the contract comment says so.
 - **Personas as in the table; unknown and `SYN-NO-INCOME-RECORD` both unverified; failure personas shared across categories.** Why: unverified is the category's neutral answer, like the bureau's no-hit; one outage persona fails everything it touches.
 - **No bureau file for `SYN-INCOME-MISMATCH`.** Why: adding a bureau hit changes the `integration-hub-credit-bureau` capability ("every other reference returns a no-hit"); #18 adds it if its tests need one.
 - **All 5 startup Scenarios copied from the bureau.** Why: `LND-IH-008` is per adapter; keeps this spec self-contained at ~3 lines per test.
