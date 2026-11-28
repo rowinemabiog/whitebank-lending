@@ -1,6 +1,8 @@
 import { Decimal } from '../../common/money';
+import { PERSONAS } from '../simulated/personas';
 import {
   CoreBankingClient,
+  CoreCustomer,
   CoreProductNotFound,
   CoreUnavailable,
   Quote,
@@ -16,6 +18,12 @@ const regularAddOnPrincipal = (principal: Decimal, n: number) =>
   principal.div(n).toDecimalPlaces(2, Decimal.ROUND_DOWN);
 
 export class SimulatedCoreBanking extends CoreBankingClient {
+  async getCustomer(cif: string): Promise<CoreCustomer | null> {
+    if (cif === 'SYN-OUTAGE') throw new CoreUnavailable();
+    const core = Object.hasOwn(PERSONAS, cif) ? PERSONAS[cif].core : undefined;
+    return core ? { providerMode: 'simulated', cif, ...core } : null;
+  }
+
   async quote(
     coreProductCode: string,
     principal: Decimal,

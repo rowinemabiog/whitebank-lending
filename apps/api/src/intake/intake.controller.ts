@@ -14,6 +14,8 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiProperty,
+  ApiPropertyOptional,
+  ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
@@ -24,6 +26,7 @@ import {
   IsIn,
   IsInt,
   IsObject,
+  IsOptional,
   IsString,
   Length,
   Matches,
@@ -34,6 +37,8 @@ import {
 import type { Response } from 'express';
 import { IsMoney, formatMoney, money } from '../common/money';
 import { Channel, CurrentChannel, type ChannelPrincipal } from '../platform';
+import { CORE_FIELDS, type CoreField } from './application.entity';
+import { CIF, KYC_STATUSES, PROVIDER_MODES } from './customers.controller';
 import {
   CONSENT_TYPES,
   IntakeService,
@@ -130,6 +135,15 @@ export class SubmitApplicationDto {
   @ValidateNested({ each: true })
   @Type(() => ConsentDto)
   consents!: ConsentDto[];
+
+  @ApiPropertyOptional({
+    example: 'SYN-F1-PRIME',
+    description:
+      "The borrower's core CIF, for an existing customer: 1-64 letters, digits, - or _. Omit for new to bank",
+  })
+  @IsOptional()
+  @Matches(CIF)
+  cif?: string;
 }
 
 export class ApplicantViewDto {
@@ -141,6 +155,38 @@ export class ApplicantViewDto {
 
   @ApiProperty({ example: '1990-01-01', format: 'date' })
   birthDate!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'SYN-F1-PRIME',
+    description: 'Core customer the application is linked to; null for new to bank',
+  })
+  coreCustomerId!: string | null;
+
+  @ApiProperty({
+    enum: KYC_STATUSES,
+    nullable: true,
+    example: 'verified',
+    description: 'KYC status core reported at submission',
+  })
+  coreKycStatus!: (typeof KYC_STATUSES)[number] | null;
+
+  @ApiProperty({
+    enum: PROVIDER_MODES,
+    nullable: true,
+    example: 'simulated',
+    description: 'Core provider mode that answered the lookup; anything but live is not real data',
+  })
+  coreProviderMode!: (typeof PROVIDER_MODES)[number] | null;
+
+  @ApiProperty({
+    enum: CORE_FIELDS,
+    isArray: true,
+    example: ['fullName', 'birthDate'],
+    description: 'Submitted fields whose value matched core',
+  })
+  fieldsFromCore!: CoreField[];
 }
 
 export class ConsentRecordDto {
@@ -203,7 +249,15 @@ const toDto = (a: ApplicationRecord): ApplicationDto => ({
   amount: formatMoney(a.amount),
   tenorMonths: a.tenorMonths,
   declaredMonthlyIncome: formatMoney(a.declaredMonthlyIncome),
-  applicant: { reference: a.customerRef, fullName: a.fullName, birthDate: a.birthDate },
+  applicant: {
+    reference: a.customerRef,
+    fullName: a.fullName,
+    birthDate: a.birthDate,
+    coreCustomerId: a.coreCustomerId,
+    coreKycStatus: a.coreKycStatus,
+    coreProviderMode: a.coreProviderMode,
+    fieldsFromCore: a.fieldsFromCore,
+  },
   disbursementAccountRef: a.disbursementAccountRef,
   channel: a.channel,
   submittedAt: a.submittedAt.toISOString(),
@@ -223,8 +277,10 @@ export class ApplicationsController {
       'Invalid body (each field listed in errors), or X-Customer-Ref missing or malformed',
   })
   @ApiUnprocessableEntityResponse({
-    description: 'Missing consents, unknown product, or amount, tenor or income outside the rules',
+    description:
+      'Missing consents, unknown product, unknown CIF, or amount, tenor or income outside the rules',
   })
+  @ApiServiceUnavailableResponse({ description: 'Core banking is unavailable (only with a CIF)' })
   async submit(
     @Body() body: SubmitApplicationDto,
     @CurrentChannel() channel: ChannelPrincipal,
@@ -240,6 +296,7 @@ export class ApplicationsController {
       disbursementAccountRef: body.disbursementAccountRef,
       channel: body.channel,
       consents: body.consents.map(({ type, termsVersion }) => ({ type, termsVersion })),
+      cif: body.cif,
     });
     res.location(`/v1/applications/${application.id}`);
     return toDto(application);

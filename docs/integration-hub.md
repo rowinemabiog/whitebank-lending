@@ -31,6 +31,10 @@ integration-hub/
 7. **Conformance.** A function that takes a client, the subjects it answers for each case, and the expected mode, and returns the failures (`LND-IH-009`). It must not rely on failure personas, because sandbox and live providers have none. Every provider must pass it before it is enabled; today that gate is CI. Run it on the raw provider to see each contract break by field (behind the guard they collapse into one `malformed` failure), and once on the injected client to prove the wiring.
 8. **Tests.** `apps/api/test/integration-hub-<category>.e2e-spec.ts`, one test per Scenario, against the booted `AppModule`. Include the mode refusals and a deliberately broken provider fixture that the conformance suite fails.
 
+## Core banking
+
+Core banking (`core-banking/`) predates this recipe and has no guard or conformance suite yet. Its persona block `core` is plain data, not a `Behaviour<R>`: `getCustomer(cif)` treats the persona key as the CIF and returns the block labelled `simulated`. An unknown CIF returns `null`, not a neutral answer. `SYN-OUTAGE` raises `CoreUnavailable`, as the reserved product `SIM-OUTAGE` does for quotes.
+
 ## Provider mode
 
 Mode is deployment configuration per category (`simulated`, `sandbox`, `live`), never tenant configuration (ADR-0002 R2). Outside production it defaults to `simulated`; production must set it; `live` never starts outside production (`LND-IH-008`). Per-tenant provider selection and credentials (`LND-IH-002`) are not built yet.

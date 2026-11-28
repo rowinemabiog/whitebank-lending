@@ -3,8 +3,15 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { EventBus } from '../common/events';
 import { formatMoney, type Decimal } from '../common/money';
+import { CoreBankingClient, type KycStatus, type ProviderMode } from '../integration-hub';
 import { ProductsService } from '../products';
-import { Application, ConsentRecord, type ApplicationChannel } from './application.entity';
+import {
+  Application,
+  CORE_FIELDS,
+  ConsentRecord,
+  type ApplicationChannel,
+  type CoreField,
+} from './application.entity';
 
 export const CONSENT_TYPES = ['credit_check', 'data_processing', 'terms'] as const;
 export type ConsentType = (typeof CONSENT_TYPES)[number];
@@ -19,6 +26,8 @@ export interface SubmitApplicationInput {
   disbursementAccountRef: string;
   channel: 'mobile' | 'web';
   consents: { type: ConsentType; termsVersion: string }[];
+  /** An existing customer's core CIF (LND-INT-002). */
+  cif?: string;
 }
 
 export interface ApplicationRecord {
@@ -34,6 +43,10 @@ export interface ApplicationRecord {
   birthDate: string;
   disbursementAccountRef: string;
   channel: ApplicationChannel;
+  coreCustomerId: string | null;
+  coreKycStatus: KycStatus | null;
+  coreProviderMode: ProviderMode | null;
+  fieldsFromCore: CoreField[];
   submittedAt: Date;
   consents: {
     type: ConsentType;
@@ -45,7 +58,10 @@ export interface ApplicationRecord {
 
 const reject = (detail: string) => new UnprocessableEntityException(detail);
 
-/** Application intake (LND-INT-001) with explicit consent capture (LND-INT-006, LND-CMP-001). */
+/**
+ * Application intake (LND-INT-001) with explicit consent capture (LND-INT-006, LND-CMP-001)
+ * and the link to an existing customer's core record (LND-INT-002).
+ */
 @Injectable()
 export class IntakeService {
   constructor(
@@ -53,6 +69,7 @@ export class IntakeService {
     @InjectRepository(Application) private readonly applications: Repository<Application>,
     private readonly products: ProductsService,
     private readonly events: EventBus,
+    private readonly core: CoreBankingClient,
   ) {}
 
   async submit(
@@ -76,6 +93,28 @@ export class IntakeService {
         `tenorMonths must be from ${product.minTenorMonths} to ${product.maxTenorMonths}`,
       );
 
+    let coreLink: Pick<
+      Application,
+      'coreCustomerId' | 'coreKycStatus' | 'coreProviderMode' | 'fieldsFromCore'
+    > = { coreCustomerId: null, coreKycStatus: null, coreProviderMode: null, fieldsFromCore: [] };
+    if (input.cif) {
+      const customer = await this.core.getCustomer(input.cif);
+      if (!customer) throw reject(`cif ${input.cif} is not a known core customer`);
+      const fromCore: Record<CoreField, boolean> = {
+        fullName: input.fullName === customer.fullName,
+        birthDate: input.birthDate === customer.birthDate,
+        disbursementAccountRef: customer.depositAccounts.some(
+          (a) => a.accountRef === input.disbursementAccountRef,
+        ),
+      };
+      coreLink = {
+        coreCustomerId: customer.cif,
+        coreKycStatus: customer.kycStatus,
+        coreProviderMode: customer.providerMode,
+        fieldsFromCore: CORE_FIELDS.filter((f) => fromCore[f]),
+      };
+    }
+
     const id = await this.db.transaction(async (tx) => {
       const { identifiers } = await tx.getRepository(Application).insert({
         tenantId,
@@ -89,6 +128,7 @@ export class IntakeService {
         birthDate: input.birthDate,
         disbursementAccountRef: input.disbursementAccountRef,
         channel: input.channel,
+        ...coreLink,
       });
       const applicationId = identifiers[0].id as string;
       await tx.getRepository(ConsentRecord).insert(

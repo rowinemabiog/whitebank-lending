@@ -10,6 +10,7 @@ import {
   Unique,
 } from 'typeorm';
 import { Decimal, numericTransformer } from '../common/money';
+import type { KycStatus, ProviderMode } from '../integration-hub';
 
 const money = {
   type: 'numeric',
@@ -22,11 +23,27 @@ const CHANNEL_CHECK = `channel IN ('mobile','web','branch','email_file')`;
 
 export type ApplicationChannel = 'mobile' | 'web' | 'branch' | 'email_file';
 
+export const CORE_FIELDS = ['fullName', 'birthDate', 'disbursementAccountRef'] as const;
+export type CoreField = (typeof CORE_FIELDS)[number];
+
 @Entity('applications')
 @Unique('UQ_applications_id_tenant', ['id', 'tenantId'])
 @Check('CHK_applications_channel', CHANNEL_CHECK)
 @Check('CHK_applications_amounts', `amount > 0 AND declared_monthly_income > 0`)
 @Check('CHK_applications_tenor', `tenor_months >= 1`)
+@Check('CHK_applications_core_kyc_status', `core_kyc_status IN ('verified','expired','none')`)
+@Check(
+  'CHK_applications_core_provider_mode',
+  `core_provider_mode IN ('simulated','sandbox','live')`,
+)
+@Check(
+  'CHK_applications_fields_from_core',
+  `fields_from_core <@ ARRAY['fullName','birthDate','disbursementAccountRef']::text[]`,
+)
+@Check(
+  'CHK_applications_core_link',
+  `(core_customer_id IS NULL) = (core_kyc_status IS NULL) AND (core_customer_id IS NULL) = (core_provider_mode IS NULL) AND (core_customer_id IS NOT NULL OR fields_from_core = '{}')`,
+)
 export class Application {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -63,6 +80,18 @@ export class Application {
 
   @Column({ type: 'text' })
   channel!: ApplicationChannel;
+
+  @Column({ name: 'core_customer_id', type: 'text', nullable: true })
+  coreCustomerId!: string | null;
+
+  @Column({ name: 'core_kyc_status', type: 'text', nullable: true })
+  coreKycStatus!: KycStatus | null;
+
+  @Column({ name: 'core_provider_mode', type: 'text', nullable: true })
+  coreProviderMode!: ProviderMode | null;
+
+  @Column({ name: 'fields_from_core', type: 'text', array: true, default: () => "'{}'" })
+  fieldsFromCore!: CoreField[];
 
   @OneToMany(() => ConsentRecord, (consent) => consent.application)
   consents?: ConsentRecord[];

@@ -403,7 +403,10 @@
             "description": "The token is a staff token"
           },
           "422": {
-            "description": "Missing consents, unknown product, or amount, tenor or income outside the rules"
+            "description": "Missing consents, unknown product, unknown CIF, or amount, tenor or income outside the rules"
+          },
+          "503": {
+            "description": "Core banking is unavailable (only with a CIF)"
           }
         },
         "security": [
@@ -469,6 +472,68 @@
         ],
         "tags": [
           "applications"
+        ]
+      }
+    },
+    "/v1/customers/{cif}/prefill": {
+      "get": {
+        "operationId": "CustomersController_prefill_v1",
+        "parameters": [
+          {
+            "name": "X-Customer-Ref",
+            "in": "header",
+            "description": "The borrower's customer reference: 1-64 letters, digits, - or _",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cif",
+            "required": true,
+            "in": "path",
+            "description": "The customer's core CIF",
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "example": "SYN-F1-PRIME",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPrefillDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed CIF, or X-Customer-Ref missing or malformed"
+          },
+          "401": {
+            "description": "Missing, invalid or expired token"
+          },
+          "403": {
+            "description": "The token is a staff token"
+          },
+          "404": {
+            "description": "Core does not know this CIF"
+          },
+          "503": {
+            "description": "Core banking is unavailable"
+          }
+        },
+        "security": [
+          {
+            "channel": []
+          }
+        ],
+        "tags": [
+          "customers"
         ]
       }
     },
@@ -996,6 +1061,11 @@
             "items": {
               "$ref": "#/components/schemas/ConsentDto"
             }
+          },
+          "cif": {
+            "type": "string",
+            "example": "SYN-F1-PRIME",
+            "description": "The borrower's core CIF, for an existing customer: 1-64 letters, digits, - or _. Omit for new to bank"
           }
         },
         "required": [
@@ -1025,12 +1095,60 @@
             "type": "string",
             "example": "1990-01-01",
             "format": "date"
+          },
+          "coreCustomerId": {
+            "type": "string",
+            "nullable": true,
+            "example": "SYN-F1-PRIME",
+            "description": "Core customer the application is linked to; null for new to bank"
+          },
+          "coreKycStatus": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "expired",
+              "none"
+            ],
+            "nullable": true,
+            "example": "verified",
+            "description": "KYC status core reported at submission"
+          },
+          "coreProviderMode": {
+            "type": "string",
+            "enum": [
+              "simulated",
+              "sandbox",
+              "live"
+            ],
+            "nullable": true,
+            "example": "simulated",
+            "description": "Core provider mode that answered the lookup; anything but live is not real data"
+          },
+          "fieldsFromCore": {
+            "type": "array",
+            "example": [
+              "fullName",
+              "birthDate"
+            ],
+            "description": "Submitted fields whose value matched core",
+            "items": {
+              "type": "string",
+              "enum": [
+                "fullName",
+                "birthDate",
+                "disbursementAccountRef"
+              ]
+            }
           }
         },
         "required": [
           "reference",
           "fullName",
-          "birthDate"
+          "birthDate",
+          "coreCustomerId",
+          "coreKycStatus",
+          "coreProviderMode",
+          "fieldsFromCore"
         ]
       },
       "ConsentRecordDto": {
@@ -1142,6 +1260,78 @@
           "channel",
           "submittedAt",
           "consents"
+        ]
+      },
+      "DepositAccountDto": {
+        "type": "object",
+        "properties": {
+          "accountRef": {
+            "type": "string",
+            "example": "SYN-ACCT-F1-0001"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "savings",
+              "current"
+            ],
+            "example": "savings"
+          }
+        },
+        "required": [
+          "accountRef",
+          "type"
+        ]
+      },
+      "CustomerPrefillDto": {
+        "type": "object",
+        "properties": {
+          "providerMode": {
+            "type": "string",
+            "enum": [
+              "simulated",
+              "sandbox",
+              "live"
+            ],
+            "example": "simulated",
+            "description": "Core provider mode that produced this; anything but live is not real data"
+          },
+          "cif": {
+            "type": "string",
+            "example": "SYN-F1-PRIME"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Synthetic Prime Borrower"
+          },
+          "birthDate": {
+            "type": "string",
+            "example": "1988-04-12",
+            "format": "date"
+          },
+          "kycStatus": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "expired",
+              "none"
+            ],
+            "example": "verified"
+          },
+          "depositAccounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepositAccountDto"
+            }
+          }
+        },
+        "required": [
+          "providerMode",
+          "cif",
+          "fullName",
+          "birthDate",
+          "kycStatus",
+          "depositAccounts"
         ]
       },
       "CaseDto": {
