@@ -8,6 +8,7 @@ context: |
   Next.js 16 staff app for all bank roles (apps/staff). pnpm + Turborepo.
   Agent guide: AGENTS.md. Binding decisions: docs/adr/. Product intent: docs/prd/whitebank-lending-prd.md
   (grep the relevant section; requirement IDs look like LND-INT-005).
+  Staff UI intent: docs/prototype/whitebank-lending-prototype.html (grep `const NAV` and `SCREENS.<route>`; never read whole).
   Borrower UI is NOT in this repo: the WhiteBank mobile and web apps call this API.
 
 rules:

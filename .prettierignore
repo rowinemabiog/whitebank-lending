@@ -4,3 +4,4 @@ openspec/changes/archive/
 apps/api/openapi.json
 .agents/
 .claude/skills/openspec*/
+docs/prototype/

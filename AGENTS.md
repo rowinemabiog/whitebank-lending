@@ -4,7 +4,8 @@ Loan origination, decisioning and collections platform. Bank staff use `apps/sta
 
 ## Source of truth
 
-Precedence: **specs** (`openspec/specs/**`, current behavior) > **ADRs** (`docs/adr/`, binding rules) > **PRD** (`docs/prd/whitebank-lending-prd.md`, product intent; grep the section you need, do not read it whole).
+Precedence: **specs** (`openspec/specs/**`, current behavior) > **ADRs** (`docs/adr/`, binding rules) > **PRD** (`docs/prd/whitebank-lending-prd.md`, product intent; grep the section you need, do not read it whole) > **prototype** (`docs/prototype/whitebank-lending-prototype.html`, the team's clickable staff-app prototype: screens, navigation, roles, copy, design tokens).
+The prototype is one 290KB HTML file; never read it whole. `const NAV` maps each route to its label and roles; each screen is `SCREENS.<route>` or `SCREENS['<route>']`; design tokens are the `:root` CSS variables. Open it in a browser to click through. Its data is fictional.
 Read the relevant spec before changing behavior. Non-trivial changes need `openspec/changes/<id>/` (proposal, tasks, spec deltas) before any code is written.
 
 ## Where to edit

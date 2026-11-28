@@ -119,4 +119,5 @@ Everything else follows the guide: NestJS 11, TypeScript 5, TypeORM 0.3, class-v
 - **Health endpoint** is `GET /v1/health` (runs `SELECT 1`), skips the throttler.
 - **Throttler** is on globally (100 req/min); per-route limits when borrower-facing endpoints land.
 - **`openapi.json` is committed**; an e2e test fails when it is stale (`pnpm --filter @whitebank-lending/api openapi:emit` regenerates). The staff app generates `lib/api-types.ts` from it (gitignored).
+- **Prototype** (the team's Claude Design staff-app prototype) is committed at `docs/prototype/whitebank-lending-prototype.html` as context. Precedence: specs > ADRs > PRD > prototype.
 - **Not installed yet** (add with first use): `decimal.js` (first money field), shadcn/ui init, react-hook-form + Zod (first form), Vitest (first staff component with logic).

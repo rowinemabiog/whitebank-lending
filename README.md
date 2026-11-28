@@ -1,6 +1,6 @@
 # WhiteBank Lending
 
-Loan origination, decisioning and collections platform. Product requirements: [docs/prd/whitebank-lending-prd.md](docs/prd/whitebank-lending-prd.md). How we work: [AGENTS.md](AGENTS.md).
+Loan origination, decisioning and collections platform. Product requirements: [docs/prd/whitebank-lending-prd.md](docs/prd/whitebank-lending-prd.md). Staff-app prototype: open [docs/prototype/whitebank-lending-prototype.html](docs/prototype/whitebank-lending-prototype.html) in a browser. How we work: [AGENTS.md](AGENTS.md).
 
 ## Run locally
 
