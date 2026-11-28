@@ -7,6 +7,7 @@ import { dataSourceOptions } from './db/data-source';
 import { HealthController } from './health.controller';
 import { IntegrationHubModule } from './integration-hub';
 import { PlatformModule } from './platform';
+import { ProductsModule } from './products';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { PlatformModule } from './platform';
     EventsModule,
     PlatformModule,
     IntegrationHubModule,
+    ProductsModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

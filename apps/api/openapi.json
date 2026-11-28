@@ -210,6 +210,85 @@
           "calendar"
         ]
       }
+    },
+    "/v1/products": {
+      "get": {
+        "operationId": "ProductsController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Latest published version of each product",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProductDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or signed-out token"
+          },
+          "403": {
+            "description": "The signed-in user holds no role this route allows"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/v1/products/{code}": {
+      "get": {
+        "operationId": "ProductsController_get_v1",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Latest published version of the product",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or signed-out token"
+          },
+          "403": {
+            "description": "The signed-in user holds no role this route allows"
+          },
+          "404": {
+            "description": "The tenant has no product with this code"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "products"
+        ]
+      }
     }
   },
   "info": {
@@ -375,6 +454,112 @@
         },
         "required": [
           "date"
+        ]
+      },
+      "ProductRateDto": {
+        "type": "object",
+        "properties": {
+          "grade": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D",
+              "E"
+            ],
+            "example": "A"
+          },
+          "annualRate": {
+            "type": "string",
+            "example": "14.40",
+            "description": "Nominal annual interest rate in percent, a decimal string (at least 2 decimals)"
+          }
+        },
+        "required": [
+          "grade",
+          "annualRate"
+        ]
+      },
+      "ProductDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "PL"
+          },
+          "version": {
+            "type": "integer",
+            "example": 1,
+            "description": "Published version"
+          },
+          "name": {
+            "type": "string",
+            "example": "Personal loan"
+          },
+          "coreProductCode": {
+            "type": "string",
+            "example": "SIM-PL",
+            "description": "Core banking product this product references"
+          },
+          "minAmount": {
+            "type": "string",
+            "example": "20000.00",
+            "description": "Minimum amount, a decimal string"
+          },
+          "maxAmount": {
+            "type": "string",
+            "example": "500000.00",
+            "description": "Maximum amount, a decimal string"
+          },
+          "minTenorMonths": {
+            "type": "integer",
+            "example": 6
+          },
+          "maxTenorMonths": {
+            "type": "integer",
+            "example": 36
+          },
+          "fee": {
+            "type": "string",
+            "example": "1500.00",
+            "description": "Fixed fee, a decimal string"
+          },
+          "autoApprovalLimit": {
+            "type": "string",
+            "example": "300000.00",
+            "description": "Amounts above this are not auto-approved, a decimal string"
+          },
+          "automation": {
+            "type": "string",
+            "enum": [
+              "off",
+              "shadow",
+              "live"
+            ],
+            "example": "live"
+          },
+          "rates": {
+            "description": "One rate per risk grade, A to E",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductRateDto"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "version",
+          "name",
+          "coreProductCode",
+          "minAmount",
+          "maxAmount",
+          "minTenorMonths",
+          "maxTenorMonths",
+          "fee",
+          "autoApprovalLimit",
+          "automation",
+          "rates"
         ]
       }
     }

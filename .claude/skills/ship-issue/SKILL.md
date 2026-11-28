@@ -132,7 +132,7 @@ share refs, so local `main` is whatever the main checkout last pulled).
    - **hold**: plausible but uncertain. Do not apply; list it under "Held for reviewer".
    - **reject**: wrong. List it with the reason under "Held for reviewer".
 6. **Manual test.** Read ports from `.env.wt`. Run
-   `pnpm --filter @whitebank-lending/api migration:run`, then start in the background the
+   `pnpm --filter @whitebank-lending/api migration:run` and `pnpm --filter @whitebank-lending/api db:seed`, then start in the background the
    api (`pnpm --filter @whitebank-lending/api dev`) and, when a screen is affected, the
    staff app (`PORT=<STAFF_PORT> pnpm --filter @whitebank-lending/staff dev`). Never use
    ports 3000/3001; those belong to the main checkout.
