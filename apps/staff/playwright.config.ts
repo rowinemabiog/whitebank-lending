@@ -18,7 +18,7 @@ export default defineConfig({
   webServer: [
     {
       command:
-        'pnpm --filter @whitebank-lending/api exec typeorm -d dist/db/data-source.js migration:run && pnpm --filter @whitebank-lending/api start',
+        'pnpm --filter @whitebank-lending/api exec typeorm -d dist/db/data-source.js migration:run && pnpm --filter @whitebank-lending/api exec node dist/db/seed.js && pnpm --filter @whitebank-lending/api start',
       url: `${apiUrl}/v1/health`,
       env: { IDENTITY_MODE: 'simulated', PORT: String(apiPort) },
       timeout: 180_000,

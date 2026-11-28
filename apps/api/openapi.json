@@ -471,6 +471,107 @@
           "applications"
         ]
       }
+    },
+    "/v1/cases": {
+      "get": {
+        "operationId": "CasesController_list_v1",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "open: every stage but declined and disbursed; closed: declined or disbursed",
+            "schema": {
+              "default": "open",
+              "type": "string",
+              "enum": [
+                "open",
+                "closed",
+                "all"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tenant's cases, newest submission first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CaseDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "status is not open, closed or all"
+          },
+          "401": {
+            "description": "Missing, invalid, expired or signed-out token"
+          },
+          "403": {
+            "description": "The signed-in user holds no role this route allows"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/v1/cases/{id}": {
+      "get": {
+        "operationId": "CasesController_get_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "id is not a UUID"
+          },
+          "401": {
+            "description": "Missing, invalid, expired or signed-out token"
+          },
+          "403": {
+            "description": "The signed-in user holds no role this route allows"
+          },
+          "404": {
+            "description": "The tenant has no case with this id"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "cases"
+        ]
+      }
     }
   },
   "info": {
@@ -1041,6 +1142,238 @@
           "channel",
           "submittedAt",
           "consents"
+        ]
+      },
+      "CaseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "applicationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string",
+            "example": "Synthetic Applicant One"
+          },
+          "productCode": {
+            "type": "string",
+            "example": "PL"
+          },
+          "productVersion": {
+            "type": "integer",
+            "example": 1,
+            "description": "Product version the application is pinned to"
+          },
+          "productName": {
+            "type": "string",
+            "example": "Personal loan",
+            "description": "The product's name, or its code if unknown"
+          },
+          "amount": {
+            "type": "string",
+            "example": "150000.00",
+            "description": "Requested amount, a decimal string"
+          },
+          "tenorMonths": {
+            "type": "integer",
+            "example": 24
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "mobile",
+              "web",
+              "branch",
+              "email_file"
+            ],
+            "example": "mobile"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "review",
+              "offer",
+              "declined",
+              "documentation",
+              "booking",
+              "pending_checker",
+              "disbursed"
+            ],
+            "example": "submitted"
+          },
+          "submittedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "applicationId",
+          "displayName",
+          "productCode",
+          "productVersion",
+          "productName",
+          "amount",
+          "tenorMonths",
+          "channel",
+          "stage",
+          "submittedAt",
+          "updatedAt"
+        ]
+      },
+      "CaseActivityDto": {
+        "type": "object",
+        "properties": {
+          "actor": {
+            "type": "string",
+            "example": "System"
+          },
+          "action": {
+            "type": "string",
+            "example": "Approved; offer ready"
+          },
+          "occurredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "stageBefore": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "review",
+              "offer",
+              "declined",
+              "documentation",
+              "booking",
+              "pending_checker",
+              "disbursed"
+            ],
+            "nullable": true,
+            "description": "Null when the case was created"
+          },
+          "stageAfter": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "review",
+              "offer",
+              "declined",
+              "documentation",
+              "booking",
+              "pending_checker",
+              "disbursed"
+            ]
+          }
+        },
+        "required": [
+          "actor",
+          "action",
+          "occurredAt",
+          "stageBefore",
+          "stageAfter"
+        ]
+      },
+      "CaseDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "applicationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string",
+            "example": "Synthetic Applicant One"
+          },
+          "productCode": {
+            "type": "string",
+            "example": "PL"
+          },
+          "productVersion": {
+            "type": "integer",
+            "example": 1,
+            "description": "Product version the application is pinned to"
+          },
+          "productName": {
+            "type": "string",
+            "example": "Personal loan",
+            "description": "The product's name, or its code if unknown"
+          },
+          "amount": {
+            "type": "string",
+            "example": "150000.00",
+            "description": "Requested amount, a decimal string"
+          },
+          "tenorMonths": {
+            "type": "integer",
+            "example": 24
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "mobile",
+              "web",
+              "branch",
+              "email_file"
+            ],
+            "example": "mobile"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "review",
+              "offer",
+              "declined",
+              "documentation",
+              "booking",
+              "pending_checker",
+              "disbursed"
+            ],
+            "example": "submitted"
+          },
+          "submittedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "activity": {
+            "description": "Oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaseActivityDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "applicationId",
+          "displayName",
+          "productCode",
+          "productVersion",
+          "productName",
+          "amount",
+          "tenorMonths",
+          "channel",
+          "stage",
+          "submittedAt",
+          "updatedAt",
+          "activity"
         ]
       }
     }

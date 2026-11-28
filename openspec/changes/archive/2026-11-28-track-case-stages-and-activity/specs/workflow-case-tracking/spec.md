@@ -1,0 +1,167 @@
+## ADDED Requirements
+
+### Requirement: A submitted application becomes a case (LND-WF-001)
+
+On `ApplicationSubmitted`, the system SHALL create one case in the event's tenant. The case SHALL hold the application id, display name, product code and version, amount, tenor, channel, stage `submitted`, and the event time as its submission time. A second `ApplicationSubmitted` for an application that already has a case in that tenant SHALL change nothing.
+
+#### Scenario: Submitted application creates a case
+
+- **GIVEN** the API is booted and a staff user of tenant A with role `officer` is signed in
+- **WHEN** `ApplicationSubmitted` is published for tenant A with a new application id, display name `Synthetic Applicant Six`, product `PL` version 1, amount 150000.00, tenor 24 months and channel `mobile`
+- **THEN** the user's case list includes one case for that application with those values, the amount as the string `"150000.00"`, and stage `submitted`
+
+#### Scenario: Duplicate submission does not create a second case
+
+- **GIVEN** the API is booted and tenant A has a case for an application
+- **WHEN** `ApplicationSubmitted` is published again for tenant A with the same application id
+- **THEN** tenant A still has exactly one case for that application, and its activity has one entry
+
+### Requirement: Decisions move the case (LND-WF-001)
+
+On `DecisionMade` for an application with a case in the event's tenant, the system SHALL move the case to `offer` when the outcome is approved (from `submitted` or `review`), to `review` when referred (from `submitted`), and to `declined` when declined (from `submitted` or `review`). No other stage SHALL change on a decision.
+
+#### Scenario: Approve moves the case to Offer
+
+- **GIVEN** the API is booted and tenant A has a case in stage `submitted`
+- **WHEN** `DecisionMade` with outcome `approved` is published for tenant A for that application
+- **THEN** the case's stage is `offer`
+
+#### Scenario: Refer moves the case to Review
+
+- **GIVEN** the API is booted and tenant A has a case in stage `submitted`
+- **WHEN** `DecisionMade` with outcome `referred` is published for tenant A for that application
+- **THEN** the case's stage is `review`
+
+#### Scenario: Decline closes the case
+
+- **GIVEN** the API is booted and tenant A has a case in stage `submitted`
+- **WHEN** `DecisionMade` with outcome `declined` is published for tenant A for that application
+- **THEN** the case's stage is `declined`, and the case appears in the closed list and not in the open list
+
+#### Scenario: A later decision moves a referred case
+
+- **GIVEN** the API is booted and tenant A has a case in stage `review`
+- **WHEN** `DecisionMade` with outcome `approved` is published for tenant A for that application
+- **THEN** the case's stage is `offer`
+
+### Requirement: Acceptance, signing and booking move the case (LND-WF-001)
+
+For an application with a case in the event's tenant, the system SHALL move the case from `offer` to `documentation` on `OfferAccepted`, from `documentation` to `booking` on `AgreementSigned`, from `booking` to `pending_checker` on `BookingSubmitted`, and from `pending_checker` to `disbursed` on `LoanBooked`.
+
+#### Scenario: An approved case moves through to Disbursed
+
+- **GIVEN** the API is booted and tenant A has a case in stage `offer`
+- **WHEN** `OfferAccepted`, `AgreementSigned`, `BookingSubmitted` and `LoanBooked` are published in that order for tenant A for that application
+- **THEN** the case's stage is `disbursed`, and the case appears in the closed list
+
+### Requirement: Events that do not fit the case change nothing (LND-WF-001)
+
+An event whose application has no case in the event's tenant, or whose case is not in a stage the event moves from, SHALL change nothing and add no activity. The system SHALL log a warning that holds the event id, event name and the case's current stage (if any), and no display name, amount or other payload value.
+
+#### Scenario: An out-of-order event changes nothing
+
+- **GIVEN** the API is booted and tenant A has a case for display name `Synthetic Applicant Six` in stage `submitted`
+- **WHEN** `LoanBooked` is published for tenant A for that application
+- **THEN** the case's stage is still `submitted`, its activity has one entry, and one warning is logged that contains the event id and `LoanBooked` and does not contain `Synthetic Applicant Six`
+
+#### Scenario: Another tenant's event does not move the case
+
+- **GIVEN** the API is booted and tenant A has a case in stage `submitted`
+- **WHEN** `DecisionMade` with outcome `approved` is published for tenant B with that case's application id
+- **THEN** tenant A's case is still in stage `submitted`
+
+### Requirement: Every transition is recorded in the case activity (LND-WF-011)
+
+The system SHALL add one activity entry when a case is created and one for each stage change. Each entry SHALL hold actor `System`, an action naming the transition without personal data, the event time, the stage before (none on creation) and the stage after. Case detail SHALL return the case with its activity, oldest first.
+
+#### Scenario: Each transition logs a System activity with stage before and after
+
+- **GIVEN** the API is booted and a staff user of tenant A with role `officer` is signed in
+- **WHEN** `ApplicationSubmitted` with channel `mobile` and then `DecisionMade` with outcome `approved` are published for tenant A for a new application, and the user opens that case's detail
+- **THEN** the activity has two entries, oldest first: actor `System`, action `Application submitted from mobile app`, no stage before, stage after `submitted`; then actor `System`, action `Approved; offer ready`, stage before `submitted`, stage after `offer`
+
+### Requirement: Staff list cases of their tenant (LND-WF-001)
+
+`GET /v1/cases` SHALL list the signed-in user's tenant's cases, newest submission first, filtered by `status`: `open` (default; every stage except `declined` and `disbursed`), `closed` (`declined` or `disbursed`) or `all`. Any other `status` SHALL get a 400 problem.
+
+#### Scenario: Open list excludes closed cases
+
+- **GIVEN** the demo seed has run, and the seeded user `officer` is signed in
+- **WHEN** the user lists cases without a status
+- **THEN** the response is 200, contains the seeded cases in stages `submitted`, `review` and `offer`, and contains no case in stage `declined` or `disbursed`
+
+#### Scenario: All list returns every case
+
+- **GIVEN** the demo seed has run, and the seeded user `officer` is signed in
+- **WHEN** the user lists cases with status `all`
+- **THEN** the response is 200 and contains all five seeded cases, newest submission first
+
+#### Scenario: Unknown status is refused
+
+- **GIVEN** the seeded user `officer` is signed in
+- **WHEN** the user lists cases with status `pending`
+- **THEN** the response is a 400 problem
+
+#### Scenario: Another tenant's cases are never listed
+
+- **GIVEN** tenant B has a case, and a staff user of tenant A with role `officer` is signed in
+- **WHEN** the user lists cases with status `all`, and asks for tenant B's case's detail
+- **THEN** the list does not contain tenant B's case, and the detail response is a 404 problem
+
+### Requirement: Staff read one case of their tenant (LND-WF-011)
+
+`GET /v1/cases/{id}` SHALL return one case of the signed-in user's tenant with its activity. An unknown id, or another tenant's case, SHALL get a 404 problem.
+
+#### Scenario: Unknown case returns 404
+
+- **GIVEN** the seeded user `officer` is signed in
+- **WHEN** the user asks for the detail of a case id that does not exist
+- **THEN** the response is a 404 problem
+
+### Requirement: Case routes are limited to the applications roles (LND-WF-001)
+
+Roles `branch`, `officer`, `approver` and `compliance` MAY call `GET /v1/cases` and `GET /v1/cases/{id}`. Any other role SHALL get a 403 problem, and a request without a valid staff token SHALL get a 401 problem.
+
+#### Scenario: The collections role gets 403
+
+- **GIVEN** the seeded user `collections` is signed in
+- **WHEN** the user lists cases, and asks for a seeded case's detail
+- **THEN** both responses are 403 problem details
+
+#### Scenario: Unauthenticated case request is refused
+
+- **GIVEN** the demo seed has run
+- **WHEN** a client lists cases without a token, and asks for a seeded case's detail without a token
+- **THEN** both responses are 401 problem details
+
+### Requirement: Demo cases outside production (LND-WF-001)
+
+The demo seed SHALL give the Phase 1 tenant five synthetic cases with their activity: `Synthetic Applicant One` (`submitted`), `Synthetic Applicant Two` (`review`), `Synthetic Applicant Three` (`offer`), `Synthetic Applicant Four` (`declined`) and `Synthetic Applicant Five` (`disbursed`). Running the seed again SHALL change nothing.
+
+#### Scenario: Demo seed runs again without duplicate cases
+
+- **GIVEN** the demo seed has run, and the seeded user `officer` is signed in
+- **WHEN** the demo seed runs again and the user lists cases with status `all`
+- **THEN** the list contains each of the five seeded applicants exactly once
+
+### Requirement: All applications screen (LND-WF-001)
+
+The staff `apps` screen ("All applications") SHALL list the signed-in user's tenant's cases with the tabs In progress (default), Closed and All. Each row SHALL show the applicant's display name and application id, the product name and channel, the amount in whole pesos and the tenor, the stage, and the submission time. A tab with no cases SHALL say "No applications".
+
+#### Scenario: All applications shows in-progress cases
+
+- **GIVEN** the demo seed has run, and the seeded user `officer` is signed in
+- **WHEN** they open All applications
+- **THEN** the In progress tab is selected and the table shows `Synthetic Applicant One`, `Two` and `Three` with stages Submitted, Review and Offer, and does not show `Synthetic Applicant Four` or `Five`
+
+#### Scenario: Closed tab shows declined and disbursed cases
+
+- **GIVEN** the demo seed has run, and the seeded user `officer` is signed in
+- **WHEN** they open All applications and choose Closed
+- **THEN** the table shows `Synthetic Applicant Four` with stage Declined and `Synthetic Applicant Five` with stage Disbursed, and no other seeded applicant
+
+#### Scenario: All tab shows every case
+
+- **GIVEN** the demo seed has run, and the seeded user `officer` is signed in
+- **WHEN** they open All applications and choose All
+- **THEN** the table shows all five seeded applicants, with `Synthetic Applicant One` showing Personal loan, Mobile app, ₱150,000 and 24 months
