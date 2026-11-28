@@ -43,6 +43,7 @@ export interface StaffPrincipal {
   userId: string;
   tenantId: string;
   username: string;
+  displayName: string;
   roles: StaffRole[];
   tokenHash: string;
 }
@@ -167,6 +168,7 @@ export class AuthGuard implements CanActivate {
       userId: user.id,
       tenantId: session.tenantId,
       username: user.username,
+      displayName: user.displayName,
       roles,
       tokenHash,
     };

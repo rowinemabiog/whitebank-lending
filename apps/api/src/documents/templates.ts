@@ -1,4 +1,4 @@
-import { formatRateKeepingPrecision, type Decimal } from '../common/money';
+import { formatAmount, formatRateKeepingPrecision, type Decimal } from '../common/money';
 import type { ProviderMode, Quote } from '../integration-hub';
 import type { DocumentKind } from './agreement.entity';
 
@@ -24,11 +24,6 @@ export function render(template: string, fields: Record<string, string>): string
     },
   );
 }
-
-export const formatAmount = (d: Decimal): string => {
-  const [whole, cents] = d.toFixed(2).split('.');
-  return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${cents}`;
-};
 
 export const formatPercent = (d: Decimal): string => `${formatRateKeepingPrecision(d)}%`;
 

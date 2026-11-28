@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AiScoringModule } from './ai-scoring';
+import { BookingModule } from './booking';
 import { EventsModule } from './common/events';
 import { ComplianceModule } from './compliance';
 import { DecisioningModule } from './decisioning';
@@ -31,6 +32,7 @@ import { WorkflowModule } from './workflow';
     DecisioningModule,
     SelfServiceModule,
     DocumentsModule,
+    BookingModule,
     ComplianceModule,
   ],
   controllers: [HealthController],
