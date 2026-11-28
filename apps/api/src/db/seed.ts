@@ -72,6 +72,7 @@ export async function seedDemoData(db: DataSource): Promise<void> {
       [PHASE1_TENANT, JSON.stringify(PL_RULE_SET_V1)],
     );
     for (const c of DEMO_CASES) await seedCase(tx, c);
+    for (const e of DEMO_ESCALATIONS) await seedEscalation(tx, e);
   });
 }
 
@@ -165,6 +166,51 @@ async function seedCase(
         stage,
       ],
     );
+}
+
+// Reset on every run, unlike the rows above, so the staff e2e can always review Six.
+const DEMO_ESCALATIONS = [
+  [
+    '6',
+    'Synthetic Applicant Six',
+    'OFAC SDN (simulated)',
+    '94% name match (synthetic)',
+    '2026-11-26T07:55:00+08:00',
+    null,
+  ],
+  [
+    '7',
+    'Synthetic Applicant Seven',
+    'UN sanctions list (simulated)',
+    '71% name match (synthetic)',
+    '2026-11-25T11:20:00+08:00',
+    '2026-11-25T13:00:00+08:00',
+  ],
+] as const;
+async function seedEscalation(
+  tx: EntityManager,
+  [n, name, listName, summary, openedAt, reviewedAt]: (typeof DEMO_ESCALATIONS)[number],
+) {
+  await tx.query(
+    `INSERT INTO "aml_escalations" ("tenant_id", "application_id", "screening_result_id", "display_name",
+       "list_type", "matches", "status", "opened_at", "reviewed_by_user_id", "reviewed_by", "reviewed_at")
+     SELECT $1, $2, $3, $4, 'sanctions', $5, $6, $7, u."id", u."username", $8
+     FROM (SELECT 1) one LEFT JOIN "staff_users" u
+       ON $8::timestamptz IS NOT NULL AND u."tenant_id" = $1 AND u."username" = 'compliance'
+     ON CONFLICT ("tenant_id", "screening_result_id") DO UPDATE SET "status" = EXCLUDED."status",
+       "reviewed_by_user_id" = EXCLUDED."reviewed_by_user_id", "reviewed_by" = EXCLUDED."reviewed_by",
+       "reviewed_at" = EXCLUDED."reviewed_at"`,
+    [
+      PHASE1_TENANT,
+      `00000000-0000-4000-8000-00000000c00${n}`,
+      `00000000-0000-4000-8000-0000000a000${n}`,
+      name,
+      JSON.stringify([{ listName, summary }]),
+      reviewedAt ? 'exported' : 'open',
+      openedAt,
+      reviewedAt,
+    ],
+  );
 }
 
 if (require.main === module) {

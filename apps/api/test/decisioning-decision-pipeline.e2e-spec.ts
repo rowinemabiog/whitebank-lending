@@ -7,6 +7,7 @@ import { REASONS } from '../src/ai-scoring/cold-start-scorecard';
 import { AppModule } from '../src/app.module';
 import { EventBus, type DomainEvent, type DomainEvents } from '../src/common/events';
 import { formatMoney, money } from '../src/common/money';
+import { AmlEscalation } from '../src/compliance/aml-escalation.entity';
 import { configureApp } from '../src/configure-app';
 import { PL_RULE_SET_V1 } from '../src/db/seed';
 import { DecisionsService, type CheckCategory, type Facts } from '../src/decisioning';
@@ -84,6 +85,7 @@ describe('decisioning-decision-pipeline', () => {
     await db.getRepository(RuleSet).delete(where);
     await db.getRepository(LoanProduct).delete(where);
     await db.getRepository(Case).delete(where);
+    await db.getRepository(AmlEscalation).delete(where);
     await app.close();
   });
 
@@ -241,6 +243,7 @@ describe('decisioning-decision-pipeline', () => {
     expect(screening).toHaveLength(1);
     expect(screening[0].payload).toEqual({
       applicationId,
+      displayName: DISPLAY_NAME,
       screeningResultId: record.id,
       listType: 'sanctions',
       matches: [{ listName: 'OFAC SDN (simulated)', summary: '94% name match (synthetic)' }],

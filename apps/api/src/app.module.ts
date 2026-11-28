@@ -4,6 +4,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AiScoringModule } from './ai-scoring';
 import { EventsModule } from './common/events';
+import { ComplianceModule } from './compliance';
 import { DecisioningModule } from './decisioning';
 import { dataSourceOptions } from './db/data-source';
 import { HealthController } from './health.controller';
@@ -28,6 +29,7 @@ import { WorkflowModule } from './workflow';
     WorkflowModule,
     DecisioningModule,
     SelfServiceModule,
+    ComplianceModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
