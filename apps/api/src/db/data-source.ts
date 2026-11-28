@@ -17,6 +17,9 @@ export const dataSourceOptions: DataSourceOptions = {
   url: process.env.DATABASE_URL,
   entities: [`${__dirname}/../**/*.entity.{ts,js}`],
   migrations: [`${__dirname}/migrations/*.{ts,js}`],
+  // Generated uuids use gen_random_uuid(), built into Postgres 13+, so no extension is installed.
+  uuidExtension: 'pgcrypto',
+  installExtensions: false,
 };
 
 export default new DataSource(dataSourceOptions);

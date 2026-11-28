@@ -7,6 +7,7 @@ import {
 } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import { DataSource } from 'typeorm';
+import { Public } from './platform';
 
 export class HealthDto {
   @ApiProperty({ enum: ['ok'] })
@@ -14,6 +15,7 @@ export class HealthDto {
 }
 
 @ApiTags('health')
+@Public()
 @SkipThrottle()
 @Controller('health')
 export class HealthController {

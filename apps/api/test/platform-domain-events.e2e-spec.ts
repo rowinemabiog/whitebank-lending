@@ -18,6 +18,7 @@ import { AppModule } from '../src/app.module';
 import { DomainEvent, DomainEvents, EventBus, EventName } from '../src/common/events';
 import { money } from '../src/common/money';
 import { configureApp } from '../src/configure-app';
+import { Public } from '../src/platform';
 
 // No real publisher or subscriber exists yet: these test-only modules stand in for two lending modules.
 type Subscription = {
@@ -45,6 +46,7 @@ const submitted = (applicationId = randomUUID()): DomainEvents['ApplicationSubmi
   channel: 'mobile',
 });
 
+@Public()
 @Controller('test-events')
 class PublisherController {
   constructor(private readonly bus: EventBus) {}

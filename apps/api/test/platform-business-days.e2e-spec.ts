@@ -6,25 +6,39 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/configure-app';
 import { Holiday } from '../src/platform/holiday.entity';
+import { StaffUser } from '../src/platform/staff-identity.entity';
 
-// Each test runs as a fresh random tenant and loads only the holidays its Scenario's GIVEN names.
+// Each test signs in a user of a fresh random tenant and loads only the holidays its Scenario's GIVEN names.
 describe('platform-business-days', () => {
   let app: INestApplication;
   let db: DataSource;
   let tenant: string;
   let otherTenant: string;
+  let token: string;
 
   beforeEach(async () => {
     tenant = randomUUID();
     otherTenant = randomUUID();
-    process.env.TENANT_ID = tenant;
+    process.env.IDENTITY_MODE = 'simulated';
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = await configureApp(moduleRef.createNestApplication()).init();
     db = app.get(DataSource);
+    const username = `u-${randomUUID()}`;
+    await db.getRepository(StaffUser).insert({
+      tenantId: tenant,
+      username,
+      displayName: 'Synthetic user',
+      title: 'Branch officer',
+      unit: 'Synthetic branch',
+      roles: ['branch'],
+    });
+    const signIn = await request(app.getHttpServer()).post('/v1/auth/sessions').send({ username });
+    token = signIn.body.token;
   });
 
   afterEach(async () => {
     await db.getRepository(Holiday).delete([{ tenantId: tenant }, { tenantId: otherTenant }]);
+    await db.getRepository(StaffUser).delete({ tenantId: tenant });
     await app.close();
   });
 
@@ -32,7 +46,10 @@ describe('platform-business-days', () => {
     db.getRepository(Holiday).insert({ tenantId, date, name: 'Synthetic holiday' });
 
   const businessDay = (from?: string, days?: string | number) =>
-    request(app.getHttpServer()).get('/v1/calendar/business-day').query({ from, days });
+    request(app.getHttpServer())
+      .get('/v1/calendar/business-day')
+      .auth(token, { type: 'bearer' })
+      .query({ from, days });
 
   const expectProblem = (res: request.Response, status: number) => {
     expect(res.status).toBe(status);

@@ -13,6 +13,15 @@ export function configureApp<T extends INestApplication>(app: T): T {
 }
 
 export function buildOpenApi(app: INestApplication) {
-  const config = new DocumentBuilder().setTitle('WhiteBank Lending API').setVersion('1').build();
+  const config = new DocumentBuilder()
+    .setTitle('WhiteBank Lending API')
+    .setVersion('1')
+    .addBearerAuth({
+      type: 'http',
+      scheme: 'bearer',
+      bearerFormat: 'opaque',
+      description: 'Token from POST /v1/auth/sessions',
+    })
+    .build();
   return SwaggerModule.createDocument(app, config);
 }

@@ -76,7 +76,7 @@ Everything else follows the guide: NestJS 11, TypeScript 5, TypeORM 0.3, class-v
 | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | ADR: integration hub and provider modes (adapter contract, simulated/sandbox/live, conformance suite; `LND-IH-001`–`009`)     | First external adapter (bureau, KYC, AML…)                |
 | ADR: config versioning and maker-checker (draft → review → publish, pinned per application; `LND-PC-005`/`006`, `LND-WF-005`) | First configurator change (products, rules, reason codes) |
-| Staff auth via backoffice identity (`LND-PLT-001`)                                                                            | First ticket needing a signed-in user                     |
+| Backoffice SSO and MFA for staff (`LND-PLT-001`); simulated sign-in until then (ADR-0006)                                     | Backoffice identity interface is known                    |
 | Integration hub skeleton and simulators                                                                                       | First adapter                                             |
 | Mailpit (local mail catcher, PRD 9.5)                                                                                         | First notification change                                 |
 | `packages/ui`                                                                                                                 | A second frontend exists                                  |

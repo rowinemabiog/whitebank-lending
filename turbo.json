@@ -5,7 +5,7 @@
     "build": { "dependsOn": ["^build"], "outputs": ["dist/**", ".next/**", "!.next/cache/**"] },
     "typecheck": { "dependsOn": ["^build"] },
     "lint": { "dependsOn": ["^build"] },
-    "test": { "dependsOn": ["^build"], "outputs": [], "env": ["DATABASE_URL", "TENANT_ID"] },
+    "test": { "dependsOn": ["^build"], "outputs": [], "env": ["DATABASE_URL"] },
     "dev": { "cache": false, "persistent": true }
   }
 }
