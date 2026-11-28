@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Per-issue worktree with its own database and ports, on the shared Postgres container.
-#   wt.sh new     <issue#> <branch>   create database, worktree, .env files; install deps
-#   wt.sh resetdb <issue#>            drop and recreate the issue's database (empty)
+#   wt.sh new     <issue#> <branch>   create database, worktree, .env files; install deps; migrate and seed
+#   wt.sh resetdb <issue#>            drop and recreate the issue's database, then migrate and seed it
 #   wt.sh rm      <issue#>            remove worktree, drop database, delete merged branch
 #   wt.sh ls                          list issue worktrees
 # Ports: staff 3000+10n, api 3001+10n (main checkout is n=0).
@@ -20,6 +20,9 @@ wt_path() { git -C "$MAIN" worktree list --porcelain | sed -n 's/^worktree //p' 
 recreate_db() {
   "${PG[@]}" "drop database if exists whitebank_lending_$1 with (force)" >/dev/null
   "${PG[@]}" "create database whitebank_lending_$1" >/dev/null
+}
+migrate_seed() {
+  (cd "$1" && pnpm --filter @whitebank-lending/api migration:run >/dev/null && pnpm --filter @whitebank-lending/api db:seed >/dev/null)
 }
 
 case "${1:-}" in
@@ -43,6 +46,7 @@ new)
   printf 'ISSUE=%s\nBRANCH=%s\nDATABASE=%s\nAPI_PORT=%s\nSTAFF_PORT=%s\n' "$n" "$branch" "$db" "$api" "$staff" >"$wt/.env.wt"
 
   (cd "$wt" && pnpm install --frozen-lockfile --prefer-offline >/dev/null)
+  migrate_seed "$wt"
   echo "worktree: $wt"
   echo "api:      PORT=$api, database $db (apps/api/.env)"
   echo "staff:    PORT=$staff pnpm --filter @whitebank-lending/staff dev"
@@ -52,7 +56,13 @@ resetdb)
   issue "${2:-}"
   pg_up
   recreate_db "$2"
-  echo "recreated empty database whitebank_lending_$2"
+  wt=$(wt_path "$2")
+  if [[ -n $wt ]]; then
+    migrate_seed "$wt"
+    echo "recreated, migrated and seeded database whitebank_lending_$2"
+  else
+    echo "recreated empty database whitebank_lending_$2 (no worktree to migrate from)"
+  fi
   ;;
 rm)
   n=${2:-}

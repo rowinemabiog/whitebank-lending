@@ -2,9 +2,12 @@ import { Controller, Get, INestApplication, Post } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { DataSource } from 'typeorm';
+import { DataSource, type DataSourceOptions } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/configure-app';
+import { dataSourceOptions } from '../src/db/data-source';
+import { RemoveDemoSeedRows1795872090032 } from '../src/db/migrations/1795872090032-RemoveDemoSeedRows';
+import { seedDemoData } from '../src/db/seed';
 import { Roles, STAFF_ROLES, type StaffRole } from '../src/platform';
 import { hashToken } from '../src/platform/auth';
 import { Holiday } from '../src/platform/holiday.entity';
@@ -237,5 +240,70 @@ describe('platform-staff-identity', () => {
       status: 200,
       body: { date: '2026-03-09' },
     });
+  });
+
+  const withFreshDb = async (use: (fresh: DataSource) => Promise<void>) => {
+    const url = new URL(process.env.DATABASE_URL!);
+    url.pathname += '_fresh';
+    const name = `"${url.pathname.slice(1)}"`;
+    await db.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+    await db.query(`CREATE DATABASE ${name}`);
+    const fresh = new DataSource({
+      ...dataSourceOptions,
+      url: url.toString(),
+    } as DataSourceOptions);
+    try {
+      await fresh.initialize();
+      await fresh.runMigrations();
+      await use(fresh);
+    } finally {
+      if (fresh.isInitialized) await fresh.destroy();
+      await db.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+    }
+  };
+  const count = async (d: DataSource, table: string) =>
+    Number((await d.query(`SELECT count(*) AS n FROM "${table}"`))[0].n);
+
+  it('Migrations alone create no personas or tenant', async () => {
+    await withFreshDb(async (fresh) => {
+      for (const table of ['staff_users', 'tenants', 'loan_products', 'cases'])
+        expect([table, await count(fresh, table)]).toEqual([table, 0]);
+    });
+  });
+
+  it('Removing demo personas leaves other tenants unchanged', async () => {
+    await withFreshDb(async (fresh) => {
+      await seedDemoData(fresh);
+      await fresh.getRepository(Tenant).insert({ tenantId: otherTenant, name: 'Second Test Bank' });
+      await fresh.getRepository(StaffUser).insert({
+        tenantId: otherTenant,
+        username: 'other-tenant-user',
+        displayName: 'Synthetic user',
+        title: 'Synthetic title',
+        unit: 'Synthetic unit',
+        roles: ['branch'],
+      });
+      const runner = fresh.createQueryRunner();
+      try {
+        await new RemoveDemoSeedRows1795872090032().up(runner);
+      } finally {
+        await runner.release();
+      }
+      expect(await fresh.getRepository(Tenant).find({ order: { name: 'ASC' } })).toEqual([
+        { tenantId: otherTenant, name: 'Second Test Bank' },
+      ]);
+      const users = await fresh.getRepository(StaffUser).find();
+      expect(users.map((u) => [u.tenantId, u.username])).toEqual([
+        [otherTenant, 'other-tenant-user'],
+      ]);
+    });
+  });
+
+  it('Demo seed in production writes no personas or tenant', async () => {
+    const before = [await count(db, 'staff_users'), await count(db, 'tenants')];
+    process.env.NODE_ENV = 'production';
+    await expect(seedDemoData(db)).rejects.toThrow('Demo seed is refused in production');
+    process.env.NODE_ENV = nodeEnv;
+    expect([await count(db, 'staff_users'), await count(db, 'tenants')]).toEqual(before);
   });
 });
