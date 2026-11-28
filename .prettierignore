@@ -1,0 +1,6 @@
+pnpm-lock.yaml
+docs/prd/
+openspec/changes/archive/
+apps/api/openapi.json
+.agents/
+.claude/skills/openspec*/

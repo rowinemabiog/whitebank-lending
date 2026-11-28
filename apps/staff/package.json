@@ -1,0 +1,26 @@
+{
+  "name": "@whitebank-lending/staff",
+  "private": true,
+  "scripts": {
+    "gen:api": "openapi-typescript ../api/openapi.json -o lib/api-types.ts",
+    "dev": "pnpm gen:api && next dev",
+    "build": "pnpm gen:api && next build",
+    "start": "next start",
+    "typecheck": "pnpm gen:api && next typegen && tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "next": "16.4.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "openapi-typescript": "^7.13.0",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5"
+  }
+}

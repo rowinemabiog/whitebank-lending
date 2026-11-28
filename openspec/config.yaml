@@ -1,0 +1,26 @@
+schema: spec-driven
+
+context: |
+  WhiteBank Lending: white-label loan origination, decisioning and collections platform
+  between WhiteBank's channels and WhiteBank core banking. Phase 1: one bank, Philippines
+  (BSP, CIC, Truth in Lending, Data Privacy Act, AMLA).
+  Stack: Node 24, NestJS 11 modular monolith (apps/api), TypeORM 0.3 on PostgreSQL 17;
+  Next.js 16 staff app for all bank roles (apps/staff). pnpm + Turborepo.
+  Agent guide: AGENTS.md. Binding decisions: docs/adr/. Product intent: docs/prd/whitebank-lending-prd.md
+  (grep the relevant section; requirement IDs look like LND-INT-005).
+  Borrower UI is NOT in this repo: the WhiteBank mobile and web apps call this API.
+
+rules:
+  proposal:
+    - Reference the GitHub issue (#N) and the PRD requirement IDs (LND-*) it delivers.
+    - Name the Nest modules that change and why; state anything out of scope.
+    - Name every new dependency and why no existing one covers it.
+  specs:
+    - Spec folders are flat and module-prefixed, e.g. openspec/specs/intake-duplicate-detection/.
+    - Every requirement is a "### Requirement:" block whose title ends with its PRD ID in parentheses, e.g. "### Requirement: Duplicate detection (LND-INT-005)".
+    - Every requirement has at least one "#### Scenario:" written as GIVEN / WHEN / THEN.
+    - Specs describe observable behavior, never implementation.
+    - Any tenant-scoped behavior has a Scenario proving another tenant's data is not visible or affected.
+  tasks:
+    - Interfaces and contracts first (migration, DTOs, openapi.json), then implementation, tests, docs.
+    - Every Scenario has a task that tests it with an e2e test named exactly after the Scenario.

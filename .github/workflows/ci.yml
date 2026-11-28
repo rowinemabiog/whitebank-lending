@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: whitebank
+          POSTGRES_PASSWORD: whitebank
+          POSTGRES_DB: whitebank_lending
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://whitebank:whitebank@localhost:5432/whitebank_lending
+      # turbo --affected compares against the PR base; on main it falls back to the previous commit.
+      TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm turbo run lint typecheck build test --affected
+      - name: OpenSpec validate (when openspec/ changed)
+        run: |
+          if git diff --quiet "$TURBO_SCM_BASE" HEAD -- openspec/; then
+            echo "openspec/ unchanged, skipping"
+          else
+            pnpm exec openspec validate --all --strict
+          fi

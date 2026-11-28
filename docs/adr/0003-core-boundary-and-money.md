@@ -1,0 +1,16 @@
+# ADR-0003: Core boundary and money
+
+Status: Accepted (2026-11-28)
+
+## Context
+
+Principle P2: WhiteBank Lending owns the application and decision; WhiteBank core owns the loan account once booked. Duplicated schedule or balance logic would drift from what the core books. Floating-point money is wrong for a bank.
+
+## Decision
+
+- R1: Lending never stores balances, repayment schedules, accruals or transactions as a system of record. Quotes and offers come from the core calculation API; post-booking views read from core (or a read-only cache with a timestamp).
+- R2: Money is `numeric` in PostgreSQL and `Decimal` (`decimal.js`) in TypeScript. Never JavaScript `number` or `float` for amounts or rates.
+
+## Consequences
+
+Figures shown to borrowers always match what gets booked. Lending depends on core availability for quotes; core API gaps must be closed in core, not worked around here.

@@ -1,0 +1,63 @@
+# WhiteBank Lending - Agent Guide
+
+Loan origination, decisioning and collections platform. Bank staff use `apps/staff`; borrowers use the WhiteBank mobile and web apps (not in this repo), which call `apps/api`.
+
+## Source of truth
+
+Precedence: **specs** (`openspec/specs/**`, current behavior) > **ADRs** (`docs/adr/`, binding rules) > **PRD** (`docs/prd/whitebank-lending-prd.md`, product intent; grep the section you need, do not read it whole).
+Read the relevant spec before changing behavior. Non-trivial changes need `openspec/changes/<id>/` (proposal, tasks, spec deltas) before any code is written.
+
+## Where to edit
+
+| Change                           | Location                                                                                                             |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| API feature (PRD module)         | `apps/api/src/<module>/` — one Nest module per PRD module, kebab case (ADR-0001)                                     |
+| Entity                           | `apps/api/src/<module>/*.entity.ts` (always has `tenant_id`, ADR-0002)                                               |
+| Migration                        | `apps/api/src/db/migrations/` via `pnpm --filter @whitebank-lending/api migration:generate src/db/migrations/<Name>` |
+| App wiring, global pipes/filters | `apps/api/src/app.module.ts`, `apps/api/src/configure-app.ts`                                                        |
+| Error format                     | `apps/api/src/problem-details.filter.ts` only (ADR-0004 R2)                                                          |
+| API e2e tests                    | `apps/api/test/*.e2e-spec.ts`                                                                                        |
+| API contract                     | `apps/api/openapi.json` — regenerate with `pnpm --filter @whitebank-lending/api openapi:emit`, never hand-edit       |
+| Staff UI page                    | `apps/staff/app/**`                                                                                                  |
+| Staff UI components              | `apps/staff/components/` (shadcn in `components/ui/`)                                                                |
+| API types for staff              | generated into `apps/staff/lib/api-types.ts` by `gen:api` (gitignored)                                               |
+| Specs                            | `openspec/specs/<module>-<capability>/spec.md` — flat, never nested                                                  |
+| Decisions                        | `docs/adr/NNNN-<slug>.md`                                                                                            |
+
+## Commands
+
+- `docker compose up -d` — Postgres 17 for dev and tests
+- `pnpm dev` — api on :3001 (Swagger at /docs), staff on :3000
+- `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm format:check`
+- `pnpm exec openspec validate --all --strict`
+
+## Working process
+
+1. Read the spec, the ADRs it touches, and the module's code.
+2. Propose (`/openspec-propose`). Verify with the `proposal-verifier` agent; do not apply until it says APPROVE.
+3. Implement strictly per `tasks.md`. No drive-by refactors.
+4. Every Scenario gets an e2e test named exactly after the Scenario. Docs change in the same PR.
+5. `/spec-review`, manual test, `/code-review` (fresh session or subagent) until each is clean.
+6. Archive (`/openspec-archive-change`), check what changed in `openspec/specs/`, then open the PR (show the draft first).
+
+## Non-negotiables
+
+- Follow every rule in `docs/adr/`. A deliberate violation goes in the PR's "ADR violations" section, never silently.
+- **Synthetic data only.** No real customer names, government IDs, account numbers or bureau data in code, seeds, fixtures, tests or prompts (PRD 9.5).
+- Live provider mode is never enabled outside production; simulated and sandbox output is labelled as such (`LND-IH-008`).
+- Never edit a migration after it is merged; add a new one.
+- No new dependency unless the proposal names it and says why.
+- No secrets in the repo; only `.env.example` files. Never log secrets, tokens or personal data.
+- Money is never a JS `number` (ADR-0003 R2).
+
+## Commits and PRs
+
+- Tracker: GitHub Issues. Branch: `<type>/<issue#>-<slug>`, e.g. `feat/12-duplicate-detection`. The OpenSpec change id equals `<slug>`.
+- Commits: Conventional Commits with the module as scope, e.g. `feat(intake): detect duplicate applications`.
+- PR title: same format as a commit subject. PR body follows `.github/pull_request_template.md` and contains `Closes #N`.
+- No AI attribution: no `Co-Authored-By` trailers for agents, no "Generated with" lines.
+- Agents never approve or merge.
+
+## Output requirements
+
+State the specs relied on, the change folder, the tasks done, and any spec gaps found.
