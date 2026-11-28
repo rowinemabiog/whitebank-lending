@@ -211,6 +211,43 @@
         ]
       }
     },
+    "/v1/oauth/token": {
+      "post": {
+        "operationId": "OAuthController_token_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or unsupported grant_type"
+          },
+          "401": {
+            "description": "Unknown client or wrong secret"
+          }
+        },
+        "tags": [
+          "oauth"
+        ]
+      }
+    },
     "/v1/products": {
       "get": {
         "operationId": "ProductsController_list_v1",
@@ -306,6 +343,16 @@
         "bearerFormat": "opaque",
         "type": "http",
         "description": "Token from POST /v1/auth/sessions"
+      },
+      "channel": {
+        "type": "oauth2",
+        "flows": {
+          "clientCredentials": {
+            "tokenUrl": "/v1/oauth/token",
+            "scopes": {}
+          }
+        },
+        "description": "Channel apps: client credentials (ADR-0007)"
       }
     },
     "schemas": {
@@ -454,6 +501,60 @@
         },
         "required": [
           "date"
+        ]
+      },
+      "TokenRequestDto": {
+        "type": "object",
+        "properties": {
+          "grant_type": {
+            "type": "string",
+            "enum": [
+              "client_credentials"
+            ]
+          },
+          "client_id": {
+            "type": "string",
+            "description": "Instead of HTTP Basic",
+            "maxLength": 256
+          },
+          "client_secret": {
+            "type": "string",
+            "description": "Instead of HTTP Basic",
+            "maxLength": 256
+          },
+          "scope": {
+            "type": "string",
+            "description": "Accepted and ignored: there are no scopes yet",
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "grant_type"
+        ]
+      },
+      "TokenResponseDto": {
+        "type": "object",
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "description": "Opaque bearer token; send as `Authorization: Bearer <token>`"
+          },
+          "token_type": {
+            "type": "string",
+            "enum": [
+              "Bearer"
+            ]
+          },
+          "expires_in": {
+            "type": "number",
+            "example": 900,
+            "description": "Seconds until the token expires"
+          }
+        },
+        "required": [
+          "access_token",
+          "token_type",
+          "expires_in"
         ]
       },
       "ProductRateDto": {

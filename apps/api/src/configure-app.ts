@@ -22,6 +22,14 @@ export function buildOpenApi(app: INestApplication) {
       bearerFormat: 'opaque',
       description: 'Token from POST /v1/auth/sessions',
     })
+    .addOAuth2(
+      {
+        type: 'oauth2',
+        description: 'Channel apps: client credentials (ADR-0007)',
+        flows: { clientCredentials: { tokenUrl: '/v1/oauth/token', scopes: {} } },
+      },
+      'channel',
+    )
     .build();
   return SwaggerModule.createDocument(app, config);
 }

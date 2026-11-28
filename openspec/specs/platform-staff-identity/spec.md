@@ -144,7 +144,7 @@ The system SHALL let a user with the `compliance` role read (GET) any staff rout
 
 ### Requirement: Tenant comes from the signed-in user (LND-NFR-007)
 
-The system SHALL scope every tenant-owned read and write to the tenant of the signed-in user.
+The system SHALL scope every tenant-owned read and write on a staff route to the tenant of the signed-in user. Channel routes take the tenant from the channel client instead (`platform-channel-access`).
 
 #### Scenario: Another tenant's user sees none of this tenant's holidays
 
