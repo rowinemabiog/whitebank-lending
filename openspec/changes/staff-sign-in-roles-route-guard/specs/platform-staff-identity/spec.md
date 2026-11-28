@@ -88,7 +88,7 @@ The system SHALL return to any signed-in staff user their own username, display 
 
 ### Requirement: Route access follows roles (LND-NFR-009)
 
-The system SHALL allow a signed-in user to call a staff route only when the user holds one of the roles the route allows, and SHALL refuse with 403 problem details otherwise. A staff route that names no allowed roles SHALL be refused to every user.
+The system SHALL allow a signed-in user to call a staff route only when the user holds one of the roles the route allows, and SHALL refuse with 403 problem details otherwise. A staff route that names no allowed roles SHALL be refused to every user. The compliance role has the further read access set out in "Compliance is read-only".
 
 #### Scenario: Role outside the route's list is refused
 

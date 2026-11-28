@@ -25,6 +25,130 @@
         ]
       }
     },
+    "/v1/auth/simulated-users": {
+      "get": {
+        "operationId": "AuthController_simulatedUsers_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SimulatedUserDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Simulated sign-in is disabled"
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/sessions": {
+      "post": {
+        "operationId": "AuthController_signIn_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "username is missing or invalid"
+          },
+          "401": {
+            "description": "Unknown user"
+          },
+          "403": {
+            "description": "Simulated sign-in is disabled"
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/sessions/current": {
+      "delete": {
+        "operationId": "AuthController_signOut_v1",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Signed out; the token no longer works"
+          },
+          "401": {
+            "description": "Missing, invalid, expired or signed-out token"
+          },
+          "403": {
+            "description": "The signed-in user holds no role this route allows"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/me": {
+      "get": {
+        "operationId": "MeController_me_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffProfileDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or signed-out token"
+          },
+          "403": {
+            "description": "The signed-in user holds no role this route allows"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/v1/calendar/business-day": {
       "get": {
         "operationId": "CalendarController_businessDay_v1",
@@ -67,10 +191,21 @@
           "400": {
             "description": "from or days is missing or invalid"
           },
+          "401": {
+            "description": "Missing, invalid, expired or signed-out token"
+          },
+          "403": {
+            "description": "The signed-in user holds no role this route allows"
+          },
           "422": {
             "description": "No holiday calendar is loaded for a year the calculation passes through"
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "tags": [
           "calendar"
         ]
@@ -86,6 +221,14 @@
   "tags": [],
   "servers": [],
   "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "opaque",
+        "type": "http",
+        "description": "Token from POST /v1/auth/sessions"
+      }
+    },
     "schemas": {
       "HealthDto": {
         "type": "object",
@@ -99,6 +242,121 @@
         },
         "required": [
           "status"
+        ]
+      },
+      "SimulatedUserDto": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "example": "ops"
+          },
+          "displayName": {
+            "type": "string",
+            "example": "Marco Bautista"
+          },
+          "title": {
+            "type": "string",
+            "example": "Loan operations"
+          }
+        },
+        "required": [
+          "username",
+          "displayName",
+          "title"
+        ]
+      },
+      "SignInDto": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "example": "ops",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "username"
+        ]
+      },
+      "SessionDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Opaque bearer token; send as `Authorization: Bearer <token>`"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "branch",
+                "officer",
+                "approver",
+                "ops",
+                "opssup",
+                "collections",
+                "risk",
+                "compliance",
+                "admin"
+              ]
+            }
+          }
+        },
+        "required": [
+          "token",
+          "expiresAt",
+          "roles"
+        ]
+      },
+      "StaffProfileDto": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "example": "ops"
+          },
+          "displayName": {
+            "type": "string",
+            "example": "Marco Bautista"
+          },
+          "title": {
+            "type": "string",
+            "example": "Loan operations"
+          },
+          "unit": {
+            "type": "string",
+            "example": "Credit administration"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "branch",
+                "officer",
+                "approver",
+                "ops",
+                "opssup",
+                "collections",
+                "risk",
+                "compliance",
+                "admin"
+              ]
+            }
+          }
+        },
+        "required": [
+          "username",
+          "displayName",
+          "title",
+          "unit",
+          "roles"
         ]
       },
       "BusinessDayDto": {

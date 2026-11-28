@@ -8,6 +8,7 @@ import {
 } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsISO8601, IsInt, Matches, Max, Min } from 'class-validator';
+import { CurrentStaff, Roles, STAFF_ROLES, type StaffPrincipal } from './auth';
 import { BusinessDaysService } from './business-days.service';
 
 export class BusinessDayQueryDto {
@@ -39,6 +40,7 @@ export class BusinessDayDto {
 }
 
 @ApiTags('calendar')
+@Roles(...STAFF_ROLES)
 @Controller('calendar')
 export class CalendarController {
   constructor(private readonly businessDays: BusinessDaysService) {}
@@ -49,7 +51,10 @@ export class CalendarController {
   @ApiUnprocessableEntityResponse({
     description: 'No holiday calendar is loaded for a year the calculation passes through',
   })
-  async businessDay(@Query() { from, days }: BusinessDayQueryDto): Promise<BusinessDayDto> {
-    return { date: await this.businessDays.addBusinessDays(from, days) };
+  async businessDay(
+    @Query() { from, days }: BusinessDayQueryDto,
+    @CurrentStaff() staff: StaffPrincipal,
+  ): Promise<BusinessDayDto> {
+    return { date: await this.businessDays.addBusinessDays(staff.tenantId, from, days) };
   }
 }

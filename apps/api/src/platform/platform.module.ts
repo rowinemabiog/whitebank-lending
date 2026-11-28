@@ -1,24 +1,17 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { isUUID } from 'class-validator';
+import { StaffAuthGuard } from './auth';
+import { AuthController, MeController } from './auth.controller';
 import { BusinessDaysService } from './business-days.service';
 import { CalendarController } from './calendar.controller';
 import { Holiday } from './holiday.entity';
-
-// Phase 1 is one bank per deployment; LND-PLT-001 replaces this with the signed-in identity.
-const tenantIdProvider = {
-  provide: 'TENANT_ID',
-  useFactory: () => {
-    const tenantId = process.env.TENANT_ID;
-    if (!tenantId || !isUUID(tenantId)) throw new Error('TENANT_ID must be set to a UUID');
-    return tenantId;
-  },
-};
+import { StaffSession, StaffUser } from './staff-identity.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Holiday])],
-  controllers: [CalendarController],
-  providers: [tenantIdProvider, BusinessDaysService],
+  imports: [TypeOrmModule.forFeature([Holiday, StaffUser, StaffSession])],
+  controllers: [AuthController, MeController, CalendarController],
+  providers: [{ provide: APP_GUARD, useClass: StaffAuthGuard }, BusinessDaysService],
   exports: [BusinessDaysService],
 })
 export class PlatformModule {}

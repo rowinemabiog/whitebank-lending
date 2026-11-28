@@ -20,24 +20,26 @@
 
 ### Files
 
-| File                                                              | Holds                                                                                                                     |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api/src/platform/staff-identity.entity.ts`                  | `StaffUser` and `StaffSession` entities                                                                                   |
-| `apps/api/src/platform/auth.ts`                                   | `STAFF_ROLES`, `StaffRole`, `StaffPrincipal`, `Public()`, `Roles()`, `CurrentStaff()`, `StaffAuthGuard`, `hashToken()`    |
-| `apps/api/src/platform/auth.controller.ts`                        | `AuthController` (`auth/simulated-users`, `auth/sessions`, `auth/sessions/current`), `MeController` (`me`) and their DTOs |
-| `apps/api/src/platform/platform.module.ts`                        | Registers the entities, controllers and `StaffAuthGuard` as `APP_GUARD`; drops the `TENANT_ID` provider                   |
-| `apps/api/src/platform/index.ts`                                  | Also exports `Public`, `Roles`, `CurrentStaff`, `STAFF_ROLES`, `StaffRole`, `StaffPrincipal`                              |
-| `apps/api/src/platform/business-days.service.ts`                  | `addBusinessDays(tenantId, from, days)`                                                                                   |
-| `apps/api/src/platform/calendar.controller.ts`                    | `@Roles(...STAFF_ROLES)` on the controller; passes `@CurrentStaff().tenantId`                                             |
-| `apps/api/src/health.controller.ts`                               | `@Public()`                                                                                                               |
-| `apps/api/src/configure-app.ts`                                   | `addBearerAuth()` in `buildOpenApi`                                                                                       |
-| `apps/api/src/db/migrations/<ts>-CreateStaffIdentity.ts`          | Generated: both tables                                                                                                    |
-| `apps/api/src/db/migrations/<ts>-SeedStaffPersonas.ts`            | Hand-written: the nine personas                                                                                           |
-| `apps/api/test/platform-staff-identity.e2e-spec.ts`               | One test per Scenario, plus a test-only probe controller                                                                  |
-| `apps/api/test/platform-business-days.e2e-spec.ts`                | Signs in a user of the test tenant instead of setting `TENANT_ID`                                                         |
-| `apps/api/.env.example`, `.github/workflows/ci.yml`, `turbo.json` | Add `IDENTITY_MODE=simulated` to `.env.example`; remove `TENANT_ID` from all three                                        |
-| `docs/adr/0006-simulated-staff-identity.md`                       | New ADR                                                                                                                   |
-| `docs/setup-decisions.md`                                         | The deferred "Staff auth" row points to ADR-0006 and narrows to SSO and MFA                                               |
+| File                                                              | Holds                                                                                                                                                          |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api/src/platform/staff-identity.entity.ts`                  | `StaffUser` and `StaffSession` entities                                                                                                                        |
+| `apps/api/src/platform/auth.ts`                                   | `STAFF_ROLES`, `StaffRole`, `StaffPrincipal`, `Public()`, `Roles()`, `CurrentStaff()`, `StaffAuthGuard`, `hashToken()`                                         |
+| `apps/api/src/platform/auth.controller.ts`                        | `AuthController` (`auth/simulated-users`, `auth/sessions`, `auth/sessions/current`), `MeController` (`me`) and their DTOs                                      |
+| `apps/api/src/platform/platform.module.ts`                        | Registers the entities, controllers and `StaffAuthGuard` as `APP_GUARD`; drops the `TENANT_ID` provider                                                        |
+| `apps/api/src/platform/index.ts`                                  | Also exports `Public`, `Roles`, `CurrentStaff`, `STAFF_ROLES`, `StaffRole`, `StaffPrincipal`                                                                   |
+| `apps/api/src/platform/business-days.service.ts`                  | `addBusinessDays(tenantId, from, days)`                                                                                                                        |
+| `apps/api/src/platform/calendar.controller.ts`                    | `@Roles(...STAFF_ROLES)` on the controller; passes `@CurrentStaff().tenantId`                                                                                  |
+| `apps/api/src/health.controller.ts`                               | `@Public()`                                                                                                                                                    |
+| `apps/api/src/configure-app.ts`                                   | `addBearerAuth()` in `buildOpenApi`                                                                                                                            |
+| `apps/api/src/db/data-source.ts`                                  | `uuidExtension: 'pgcrypto'`, `installExtensions: false`: generated uuids default to built-in `gen_random_uuid()` with no schema drift and no extension install |
+| `apps/api/src/db/migrations/<ts>-CreateStaffIdentity.ts`          | Generated: both tables                                                                                                                                         |
+| `apps/api/src/db/migrations/<ts>-SeedStaffPersonas.ts`            | Hand-written: the nine personas                                                                                                                                |
+| `apps/api/test/platform-staff-identity.e2e-spec.ts`               | One test per Scenario, plus a test-only probe controller                                                                                                       |
+| `apps/api/test/platform-business-days.e2e-spec.ts`                | Signs in a user of the test tenant instead of setting `TENANT_ID`                                                                                              |
+| `apps/api/test/platform-domain-events.e2e-spec.ts`                | `@Public()` on its test-only publisher route, now that routes are deny by default                                                                              |
+| `apps/api/.env.example`, `.github/workflows/ci.yml`, `turbo.json` | Add `IDENTITY_MODE=simulated` to `.env.example`; remove `TENANT_ID` from all three                                                                             |
+| `docs/adr/0006-simulated-staff-identity.md`                       | New ADR                                                                                                                                                        |
+| `docs/setup-decisions.md`                                         | The deferred "Staff auth" row points to ADR-0006 and narrows to SSO and MFA                                                                                    |
 
 ### Tables
 
