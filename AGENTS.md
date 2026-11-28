@@ -50,6 +50,7 @@ Read the relevant spec before changing behavior. Non-trivial changes need `opens
 ## Commands
 
 - `docker compose up -d` — Postgres 17 for dev and tests
+- `pnpm --filter @whitebank-lending/api migration:run` — apply migrations to the dev database (tests run them automatically)
 - `pnpm dev` — api on :3001 (Swagger at /docs), staff on :3000
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm format:check`
 - `pnpm exec openspec validate --all --strict`

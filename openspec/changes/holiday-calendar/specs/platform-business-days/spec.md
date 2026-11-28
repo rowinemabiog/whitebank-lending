@@ -73,11 +73,11 @@ The system SHALL reject a request whose `from` is missing or not a valid calenda
 #### Scenario: Invalid date is rejected
 
 - **GIVEN** the requesting tenant's holidays are loaded for 2026
-- **WHEN** a client asks for the business day 1 day after 2026-02-30, or after 2026-03-06T10:00:00+08:00
+- **WHEN** a client asks for the business day 1 day after 2026-02-30, or after 2026-03-06T10:00:00+08:00, or gives no `from`
 - **THEN** each response is 400 problem details
 
-#### Scenario: Days outside 0 to 365 is rejected
+#### Scenario: Invalid days is rejected
 
 - **GIVEN** the requesting tenant's holidays are loaded for 2026
-- **WHEN** a client asks for the business day -1 days, 366 days, or 1.5 days after Friday 2026-03-06
+- **WHEN** a client asks for the business day -1 days, 366 days, or 1.5 days after Friday 2026-03-06, or gives no `days`
 - **THEN** each response is 400 problem details
