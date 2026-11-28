@@ -51,7 +51,7 @@ Read the relevant spec before changing behavior. Non-trivial changes need `opens
 
 - `docker compose up -d` — Postgres 17 for dev and tests
 - `pnpm --filter @whitebank-lending/api migration:run` — apply migrations to the dev database (tests run them automatically)
-- `pnpm dev` — api on :3001 (Swagger at /docs), staff on :3000
+- `pnpm dev` — api on :3001 (Swagger at /docs), staff on :3000. In an issue worktree, use the ports in `.env.wt` instead (see Parallel development).
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm format:check`
 - `pnpm exec openspec validate --all --strict`
 
@@ -62,7 +62,17 @@ Read the relevant spec before changing behavior. Non-trivial changes need `opens
 3. Implement strictly per `tasks.md`. No drive-by refactors.
 4. Every Scenario gets an e2e test named exactly after the Scenario. Docs change in the same PR.
 5. `/spec-review`, manual test, `/code-review` (fresh session or subagent) until each is clean.
-6. Archive (`/openspec-archive-change`), check what changed in `openspec/specs/`, then open the PR (show the draft first).
+6. Archive (`/openspec-archive-change`), check what changed in `openspec/specs/`, then open the PR (show the draft first, except under `/ship-issue`, where the grill is the approval).
+
+## Parallel development
+
+Several issues run at once, one session each, through `/ship-issue <n>` (`.claude/skills/ship-issue/`).
+
+- From the main checkout, `/ship-issue <n>` creates a worktree in `../whitebank-lending.worktrees/<n>-<slug>` with its own database `whitebank_lending_<n>` and ports (staff `3000+10n`, api `3001+10n`, listed in `.env.wt`). Open a new session there and run `/ship-issue <n>` again.
+- The issue's state label (`ready` → `proposing` → `needs-approval` → `approved` → `implementing` → `in-review`, or `blocked-human`) says where it stands. `/ship-issue` with no number lists them.
+- Start an issue only when every issue it is blocked by (GitHub blocked-by links) is closed. Two open issues never change the same spec capability.
+- Keep at most 3 to 5 issues in flight. Merge PRs one at a time; each is rebased on `origin/main` first.
+- Run `docker compose` only from the main checkout. Remove a finished worktree with `.claude/skills/ship-issue/wt.sh rm <n>`.
 
 ## Non-negotiables
 
