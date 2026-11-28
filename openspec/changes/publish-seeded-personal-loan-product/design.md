@@ -53,7 +53,7 @@ CHECK constraints:
 `loan_product_rates` has primary key (`product_id`, `grade`), plus:
 
 - `tenant_id` (uuid, not null);
-- `product_id`, a foreign key to `loan_products(id)` with `ON DELETE CASCADE`;
+- `product_id`; (`product_id`, `tenant_id`) is a foreign key to `loan_products(id, tenant_id)` (backed by a unique constraint on that pair) with `ON DELETE CASCADE`, so a rate can only belong to a product of its own tenant;
 - `grade` (text, CHECK `IN ('A','B','C','D','E')`);
 - `annual_rate` (`numeric(9,6)`, CHECK `>= 0`).
 
