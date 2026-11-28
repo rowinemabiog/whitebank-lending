@@ -6,6 +6,7 @@ import { AiScoringModule } from './ai-scoring';
 import { EventsModule } from './common/events';
 import { dataSourceOptions } from './db/data-source';
 import { HealthController } from './health.controller';
+import { IntakeModule } from './intake';
 import { IntegrationHubModule } from './integration-hub';
 import { PlatformModule } from './platform';
 import { ProductsModule } from './products';
@@ -20,6 +21,7 @@ import { ProductsModule } from './products';
     IntegrationHubModule,
     ProductsModule,
     AiScoringModule,
+    IntakeModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

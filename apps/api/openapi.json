@@ -326,6 +326,120 @@
           "products"
         ]
       }
+    },
+    "/v1/applications": {
+      "post": {
+        "operationId": "ApplicationsController_submit_v1",
+        "parameters": [
+          {
+            "name": "X-Customer-Ref",
+            "in": "header",
+            "description": "The borrower's customer reference: 1-64 letters, digits, - or _",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitApplicationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The submitted application",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body (each field listed in errors), or X-Customer-Ref missing or malformed"
+          },
+          "401": {
+            "description": "Missing, invalid or expired token"
+          },
+          "403": {
+            "description": "The token is a staff token"
+          },
+          "422": {
+            "description": "Missing consents, unknown product, or amount, tenor or income outside the rules"
+          }
+        },
+        "security": [
+          {
+            "channel": []
+          }
+        ],
+        "tags": [
+          "applications"
+        ]
+      }
+    },
+    "/v1/applications/{id}": {
+      "get": {
+        "operationId": "ApplicationsController_get_v1",
+        "parameters": [
+          {
+            "name": "X-Customer-Ref",
+            "in": "header",
+            "description": "The borrower's customer reference: 1-64 letters, digits, - or _",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "X-Customer-Ref is missing or malformed"
+          },
+          "401": {
+            "description": "Missing, invalid or expired token"
+          },
+          "403": {
+            "description": "The token is a staff token"
+          },
+          "404": {
+            "description": "Not this tenant's and this borrower's application"
+          }
+        },
+        "security": [
+          {
+            "channel": []
+          }
+        ],
+        "tags": [
+          "applications"
+        ]
+      }
     }
   },
   "info": {
@@ -661,6 +775,243 @@
           "autoApprovalLimit",
           "automation",
           "rates"
+        ]
+      },
+      "ApplicantDto": {
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "example": "Synthetic Applicant One",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "birthDate": {
+            "type": "string",
+            "example": "1990-01-01",
+            "format": "date",
+            "description": "A past date"
+          }
+        },
+        "required": [
+          "fullName",
+          "birthDate"
+        ]
+      },
+      "ConsentDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "credit_check",
+              "data_processing",
+              "terms"
+            ],
+            "example": "credit_check"
+          },
+          "termsVersion": {
+            "type": "string",
+            "example": "CC-2026.1",
+            "description": "Version of the terms the borrower accepted: 1-32 letters, digits, . _ or -"
+          }
+        },
+        "required": [
+          "type",
+          "termsVersion"
+        ]
+      },
+      "SubmitApplicationDto": {
+        "type": "object",
+        "properties": {
+          "productCode": {
+            "type": "string",
+            "example": "PL",
+            "description": "Product code: 1-32 capital letters, digits, _ or -"
+          },
+          "amount": {
+            "type": "string",
+            "example": "150000.00",
+            "description": "Requested amount, a decimal string"
+          },
+          "tenorMonths": {
+            "type": "integer",
+            "example": 24,
+            "minimum": 1
+          },
+          "declaredMonthlyIncome": {
+            "type": "string",
+            "example": "85000.00",
+            "description": "Declared monthly income, a decimal string"
+          },
+          "applicant": {
+            "$ref": "#/components/schemas/ApplicantDto"
+          },
+          "disbursementAccountRef": {
+            "type": "string",
+            "example": "SYN-ACCT-0001",
+            "description": "Account to disburse to: 1-34 letters, digits or -"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "mobile",
+              "web"
+            ],
+            "example": "mobile"
+          },
+          "consents": {
+            "description": "One each for credit_check, data_processing and terms",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsentDto"
+            }
+          }
+        },
+        "required": [
+          "productCode",
+          "amount",
+          "tenorMonths",
+          "declaredMonthlyIncome",
+          "applicant",
+          "disbursementAccountRef",
+          "channel",
+          "consents"
+        ]
+      },
+      "ApplicantViewDto": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string",
+            "example": "SYN-CUST-001",
+            "description": "The borrower's customer reference"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Synthetic Applicant One"
+          },
+          "birthDate": {
+            "type": "string",
+            "example": "1990-01-01",
+            "format": "date"
+          }
+        },
+        "required": [
+          "reference",
+          "fullName",
+          "birthDate"
+        ]
+      },
+      "ConsentRecordDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "credit_check",
+              "data_processing",
+              "terms"
+            ],
+            "example": "credit_check"
+          },
+          "termsVersion": {
+            "type": "string",
+            "example": "CC-2026.1"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "mobile",
+              "web",
+              "branch",
+              "email_file"
+            ],
+            "example": "mobile"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the system recorded the consent"
+          }
+        },
+        "required": [
+          "type",
+          "termsVersion",
+          "channel",
+          "recordedAt"
+        ]
+      },
+      "ApplicationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productCode": {
+            "type": "string",
+            "example": "PL"
+          },
+          "productVersion": {
+            "type": "integer",
+            "example": 1,
+            "description": "Product version the application is pinned to"
+          },
+          "amount": {
+            "type": "string",
+            "example": "150000.00",
+            "description": "A decimal string"
+          },
+          "tenorMonths": {
+            "type": "integer",
+            "example": 24
+          },
+          "declaredMonthlyIncome": {
+            "type": "string",
+            "example": "85000.00",
+            "description": "A decimal string"
+          },
+          "applicant": {
+            "$ref": "#/components/schemas/ApplicantViewDto"
+          },
+          "disbursementAccountRef": {
+            "type": "string",
+            "example": "SYN-ACCT-0001"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "mobile",
+              "web",
+              "branch",
+              "email_file"
+            ],
+            "example": "mobile"
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "consents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsentRecordDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "productCode",
+          "productVersion",
+          "amount",
+          "tenorMonths",
+          "declaredMonthlyIncome",
+          "applicant",
+          "disbursementAccountRef",
+          "channel",
+          "submittedAt",
+          "consents"
         ]
       }
     }

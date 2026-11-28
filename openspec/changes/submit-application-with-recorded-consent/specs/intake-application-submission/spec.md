@@ -32,6 +32,12 @@ The system SHALL reject a submission whose shape is invalid with 400 problem det
 - **WHEN** the client submits an otherwise valid application with a birth date after today
 - **THEN** the response is 400 problem details whose errors name `birthDate`, and no application is stored
 
+#### Scenario: Missing applicant is rejected
+
+- **GIVEN** a channel client of this tenant
+- **WHEN** the client submits an otherwise valid application with no `applicant`
+- **THEN** the response is 400 problem details whose errors name `applicant`, and no application is stored
+
 ### Requirement: Product rules (LND-INT-001)
 
 The system SHALL check each submission against the latest published version of the named product in the caller's tenant. An unknown product code (including one only another tenant has), an amount outside the product's amount range, a tenor outside its tenor range, or a declared monthly income of zero SHALL get 422 problem details naming the field, storing nothing and publishing nothing.
