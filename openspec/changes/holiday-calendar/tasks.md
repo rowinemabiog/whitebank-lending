@@ -17,7 +17,7 @@
 
 ## 3. Business-day calculation
 
-- [ ] 3.1 Implement `addBusinessDays(from, days)` per design.md "Algorithm": one query for years `Y(from)` to `Y(from)+2` with dates as text, UTC-only stepping, a 422 when a year has no holidays. Verify: the tests in 3.2 to 3.8 pass.
+- [ ] 3.1 Implement `addBusinessDays(from, days)` per design.md "Algorithm": one query for years `Y(from)` to `Y(from)+2` with dates as text, UTC-only stepping, a 422 when a year has no holidays. Verify: the tests in 3.2 to 3.9 pass.
 - [ ] 3.2 Add the e2e test `Weekend is skipped` (requesting tenant per design.md "Test isolation", one 2026 holiday outside the week). Verify: Friday 2026-03-06 + 1 returns 2026-03-09.
 - [ ] 3.3 Add the e2e test `Holiday is skipped`. Verify: with a holiday on 2026-03-09, Friday 2026-03-06 + 1 returns 2026-03-10.
 - [ ] 3.4 Add the e2e test `Another tenant's holiday is ignored`. Verify: with a second tenant's holiday on 2026-03-09, Friday 2026-03-06 + 1 returns 2026-03-09.
@@ -25,6 +25,7 @@
 - [ ] 3.6 Add the e2e test `Zero days on a business day returns the same day`. Verify: Friday 2026-03-06 + 0 returns 2026-03-06.
 - [ ] 3.7 Add the e2e test `Zero days on a non-business day rolls forward`. Verify: Saturday 2026-03-07 + 0 returns 2026-03-09.
 - [ ] 3.8 Add the e2e test `Year without a loaded calendar is rejected`. Verify: with 2026 holidays only, Monday 2026-12-28 + 5 returns 422 problem details whose `detail` contains `2027`.
+- [ ] 3.9 Add the e2e test `Another tenant's calendar does not count as loaded`. Verify: with requesting-tenant holidays in 2026 only and a second tenant's holiday in 2027, Monday 2026-12-28 + 5 returns 422 whose `detail` contains `2027`.
 
 ## 4. Integration check
 

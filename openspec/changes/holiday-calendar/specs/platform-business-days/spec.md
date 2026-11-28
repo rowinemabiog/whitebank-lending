@@ -60,16 +60,24 @@ The system SHALL reject a request whose calculation passes through a calendar ye
 - **WHEN** a client asks for the business day 5 days after Monday 2026-12-28
 - **THEN** the response is 422 problem details whose detail names 2027
 
+#### Scenario: Another tenant's calendar does not count as loaded
+
+- **GIVEN** the requesting tenant has holidays in 2026 and none in 2027, and another tenant has holidays in 2027
+- **WHEN** a client asks for the business day 5 days after Monday 2026-12-28
+- **THEN** the response is 422 problem details whose detail names 2027
+
 ### Requirement: Invalid requests are rejected (LND-PLT-005)
 
 The system SHALL reject a request whose `from` is missing or not a valid calendar date in `YYYY-MM-DD` form, or whose `days` is missing or not an integer from 0 to 365, with a 400 problem details response.
 
 #### Scenario: Invalid date is rejected
 
+- **GIVEN** the requesting tenant's holidays are loaded for 2026
 - **WHEN** a client asks for the business day 1 day after 2026-02-30, or after 2026-03-06T10:00:00+08:00
 - **THEN** each response is 400 problem details
 
 #### Scenario: Days outside 0 to 365 is rejected
 
+- **GIVEN** the requesting tenant's holidays are loaded for 2026
 - **WHEN** a client asks for the business day -1 days, 366 days, or 1.5 days after Friday 2026-03-06
 - **THEN** each response is 400 problem details

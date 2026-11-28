@@ -33,6 +33,16 @@ None.
 - **Config:** a new required env var `TENANT_ID` (UUID). The API refuses to start without it, as it already does without `DATABASE_URL`.
 - **Dependencies:** none added. Date arithmetic uses the standard library on `YYYY-MM-DD` strings. Validation uses class-validator, which is already installed.
 
+## ADR deviations
+
+- **ADR-0002 R2 (calendars live in tenant configuration, versioned per P1):** this change departs from it on purpose, for two things:
+  - Holidays live in a plain `holidays` table that migrations load. It has no versions, no draft or publish states and no maker-checker.
+  - The Saturday and Sunday weekend is fixed in code for every tenant.
+
+  **Why:** the config-versioning and maker-checker ADR doesn't exist yet (deferred in `docs/setup-decisions.md`), so there is no versioned config to put the calendar in. Phase 1 has one bank, and its calendar changes only through reviewed migrations.
+
+  **Remedy:** when that ADR lands, holidays and per-tenant weekend rules move into versioned tenant config, together with the editing UI. The PR repeats this under "ADR violations".
+
 ## Out of scope
 
 - Editing holidays from the staff app (Configuration → Tenant settings). It waits for the config-versioning and maker-checker ADR. Until then, each new year's holidays arrive in a new migration.
