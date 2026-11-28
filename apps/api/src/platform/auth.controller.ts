@@ -34,6 +34,7 @@ import {
   hashToken,
 } from './auth';
 import { StaffSession, StaffUser } from './staff-identity.entity';
+import { Tenant } from './tenant.entity';
 
 const SESSION_HOURS = 8;
 
@@ -73,6 +74,9 @@ export class StaffProfileDto extends SimulatedUserDto {
 
   @ApiProperty({ enum: STAFF_ROLES, isArray: true })
   roles!: StaffRole[];
+
+  @ApiProperty({ example: 'Kalinaw Bank' })
+  tenantName!: string;
 }
 
 const requireSimulatedIdentity = () => {
@@ -139,7 +143,10 @@ export class AuthController {
 @ApiTags('auth')
 @Controller('me')
 export class MeController {
-  constructor(@InjectRepository(StaffUser) private readonly users: Repository<StaffUser>) {}
+  constructor(
+    @InjectRepository(StaffUser) private readonly users: Repository<StaffUser>,
+    @InjectRepository(Tenant) private readonly tenants: Repository<Tenant>,
+  ) {}
 
   @Get()
   @Roles(...STAFF_ROLES)
@@ -149,6 +156,7 @@ export class MeController {
       tenantId: staff.tenantId,
       id: staff.userId,
     });
-    return { username, displayName, title, unit, roles: roles as StaffRole[] };
+    const { name } = await this.tenants.findOneByOrFail({ tenantId: staff.tenantId });
+    return { username, displayName, title, unit, roles: roles as StaffRole[], tenantName: name };
   }
 }

@@ -1,1 +1,81 @@
 @import 'tailwindcss';
+
+@theme {
+  --color-*: initial;
+  --color-white: #fff;
+  --color-ink-900: #1e1e29;
+  --color-ink-800: #2d2d3d;
+  --color-ink-700: #3b3b4e;
+  --color-ink-600: #4a4a5f;
+  --color-slate-600: #52526a;
+  --color-slate-500: #6e6e86;
+  --color-slate-400: #9a9aae;
+  --color-slate-300: #c4c4d2;
+  --color-slate-200: #dedee8;
+  --color-slate-100: #ececf2;
+  --color-slate-050: #f5f5f9;
+  --color-paper: #fff;
+  --color-lav: #e4e4f2;
+  --color-lav-soft: #eeeef8;
+  --color-gold-700: #a5631a;
+  --color-gold-600: #be7320;
+  --color-gold-500: #d88728;
+  --color-gold-200: #f2d6a8;
+  --color-gold-100: #f8e8cd;
+  --color-gold-050: #fbf3e3;
+  --color-green-700: #2e7d5b;
+  --color-green-100: #d6eee2;
+  --color-green-050: #eaf6f0;
+  --color-red-700: #b23138;
+  --color-red-500: #db4a52;
+  --color-red-100: #f8d8da;
+  --color-red-050: #fceced;
+  --color-blue-700: #435289;
+  --color-blue-100: #dee3f3;
+  --color-blue-050: #eef1f9;
+  --color-text-strong: var(--color-ink-800);
+  --color-text: var(--color-slate-600);
+  --color-muted: var(--color-slate-500);
+  --color-subtle: var(--color-slate-400);
+  --color-page: var(--color-slate-050);
+  --color-card: var(--color-paper);
+  --color-sunken: var(--color-slate-100);
+  --color-border: rgba(45, 45, 61, 0.12);
+  --color-border-s: rgba(45, 45, 61, 0.06);
+  --color-border-x: rgba(45, 45, 61, 0.22);
+  --color-focus: rgba(216, 135, 40, 0.4);
+
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+
+  --shadow-card: 0 6px 20px -8px rgba(45, 45, 61, 0.14), 0 1px 3px rgba(45, 45, 61, 0.06);
+  --shadow-lg: 0 22px 50px -18px rgba(45, 45, 61, 0.28), 0 6px 14px -8px rgba(45, 45, 61, 0.14);
+}
+
+@theme inline {
+  --font-sans: var(--font-manrope), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: var(--font-bricolage), var(--font-manrope), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  body {
+    background: var(--color-page);
+    color: var(--color-text);
+    font: 400 14px/1.5 var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: var(--color-text-strong);
+    letter-spacing: -0.01em;
+  }
+  :focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--color-focus);
+    border-radius: 6px;
+  }
+}

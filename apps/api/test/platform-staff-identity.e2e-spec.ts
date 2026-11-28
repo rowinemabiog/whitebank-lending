@@ -9,6 +9,7 @@ import { Roles, STAFF_ROLES, type StaffRole } from '../src/platform';
 import { hashToken } from '../src/platform/auth';
 import { Holiday } from '../src/platform/holiday.entity';
 import { StaffUser } from '../src/platform/staff-identity.entity';
+import { Tenant } from '../src/platform/tenant.entity';
 
 @Controller('probe')
 class ProbeController {
@@ -64,6 +65,7 @@ describe('platform-staff-identity', () => {
     process.env.NODE_ENV = nodeEnv;
     await db.getRepository(Holiday).delete([{ tenantId: tenant }, { tenantId: otherTenant }]);
     await db.getRepository(StaffUser).delete([{ tenantId: tenant }, { tenantId: otherTenant }]);
+    await db.getRepository(Tenant).delete({ tenantId: tenant });
     await app.close();
   });
 
@@ -179,8 +181,17 @@ describe('platform-staff-identity', () => {
         title: 'Approver',
         unit: 'Authority ₱1,000,000 · grades A–C',
         roles: ['approver'],
+        tenantName: 'Kalinaw Bank',
       },
     });
+  });
+
+  it("Another tenant's user gets their own tenant name", async () => {
+    await db.getRepository(Tenant).insert({ tenantId: tenant, name: 'Second Test Bank' });
+    const token = await signedIn(['branch']);
+    const res = await http().get('/v1/me').auth(token, { type: 'bearer' });
+    expect(res.status).toBe(200);
+    expect(res.body.tenantName).toBe('Second Test Bank');
   });
 
   it("Role outside the route's list is refused", async () => {

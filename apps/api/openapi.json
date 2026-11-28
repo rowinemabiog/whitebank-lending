@@ -349,6 +349,10 @@
                 "admin"
               ]
             }
+          },
+          "tenantName": {
+            "type": "string",
+            "example": "Kalinaw Bank"
           }
         },
         "required": [
@@ -356,7 +360,8 @@
           "displayName",
           "title",
           "unit",
-          "roles"
+          "roles",
+          "tenantName"
         ]
       },
       "BusinessDayDto": {

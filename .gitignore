@@ -10,3 +10,6 @@ apps/staff/lib/api-types.ts
 .env*
 !.env.example
 .captures/
+test-results/
+playwright-report/
+apps/staff/AGENTS.md
