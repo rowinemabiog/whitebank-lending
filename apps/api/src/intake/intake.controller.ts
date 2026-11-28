@@ -1,0 +1,260 @@
+import {
+  Body,
+  Controller,
+  Get,
+  NotFoundException,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Res,
+} from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiCreatedResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiProperty,
+  ApiTags,
+  ApiUnprocessableEntityResponse,
+} from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
+import {
+  ArrayUnique,
+  IsArray,
+  IsIn,
+  IsInt,
+  IsObject,
+  IsString,
+  Length,
+  Matches,
+  Min,
+  ValidateBy,
+  ValidateNested,
+} from 'class-validator';
+import type { Response } from 'express';
+import { IsMoney, formatMoney, money } from '../common/money';
+import { Channel, CurrentChannel, type ChannelPrincipal } from '../platform';
+import {
+  CONSENT_TYPES,
+  IntakeService,
+  type ApplicationRecord,
+  type ConsentType,
+} from './intake.service';
+
+const CHANNELS = ['mobile', 'web', 'branch', 'email_file'] as const;
+
+const IsPastDate = () =>
+  ValidateBy({
+    name: 'isPastDate',
+    validator: {
+      validate: (v: unknown) => {
+        if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+        const d = new Date(`${v}T00:00:00Z`);
+        return (
+          !isNaN(d.getTime()) &&
+          d.toISOString().startsWith(v) &&
+          v >= '0001-01-01' &&
+          v < new Date().toISOString().slice(0, 10)
+        );
+      },
+      defaultMessage: () => '$property must be a past date in YYYY-MM-DD format',
+    },
+  });
+
+export class ApplicantDto {
+  @ApiProperty({ example: 'Synthetic Applicant One', minLength: 1, maxLength: 200 })
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Length(1, 200)
+  fullName!: string;
+
+  @ApiProperty({ example: '1990-01-01', format: 'date', description: 'A past date' })
+  @IsPastDate()
+  birthDate!: string;
+}
+
+export class ConsentDto {
+  @ApiProperty({ enum: CONSENT_TYPES, example: 'credit_check' })
+  @IsIn(CONSENT_TYPES)
+  type!: ConsentType;
+
+  @ApiProperty({
+    example: 'CC-2026.1',
+    description: 'Version of the terms the borrower accepted: 1-32 letters, digits, . _ or -',
+  })
+  @Matches(/^[A-Za-z0-9._-]{1,32}$/)
+  termsVersion!: string;
+}
+
+export class SubmitApplicationDto {
+  @ApiProperty({ example: 'PL', description: 'Product code: 1-32 capital letters, digits, _ or -' })
+  @Matches(/^[A-Z0-9_-]{1,32}$/)
+  productCode!: string;
+
+  @ApiProperty({ example: '150000.00', description: 'Requested amount, a decimal string' })
+  @IsMoney()
+  amount!: string;
+
+  @ApiProperty({ type: 'integer', example: 24, minimum: 1 })
+  @IsInt()
+  @Min(1)
+  tenorMonths!: number;
+
+  @ApiProperty({ example: '85000.00', description: 'Declared monthly income, a decimal string' })
+  @IsMoney()
+  declaredMonthlyIncome!: string;
+
+  @ApiProperty({ type: ApplicantDto })
+  @IsObject()
+  @ValidateNested()
+  @Type(() => ApplicantDto)
+  applicant!: ApplicantDto;
+
+  @ApiProperty({
+    example: 'SYN-ACCT-0001',
+    description: 'Account to disburse to: 1-34 letters, digits or -',
+  })
+  @Matches(/^[A-Za-z0-9-]{1,34}$/)
+  disbursementAccountRef!: string;
+
+  @ApiProperty({ enum: ['mobile', 'web'], example: 'mobile' })
+  @IsIn(['mobile', 'web'])
+  channel!: 'mobile' | 'web';
+
+  @ApiProperty({
+    type: [ConsentDto],
+    description: 'One each for credit_check, data_processing and terms',
+  })
+  @IsArray()
+  @ArrayUnique((c: ConsentDto) => c?.type, { message: 'consents must not repeat a type' })
+  @ValidateNested({ each: true })
+  @Type(() => ConsentDto)
+  consents!: ConsentDto[];
+}
+
+export class ApplicantViewDto {
+  @ApiProperty({ example: 'SYN-CUST-001', description: "The borrower's customer reference" })
+  reference!: string;
+
+  @ApiProperty({ example: 'Synthetic Applicant One' })
+  fullName!: string;
+
+  @ApiProperty({ example: '1990-01-01', format: 'date' })
+  birthDate!: string;
+}
+
+export class ConsentRecordDto {
+  @ApiProperty({ enum: CONSENT_TYPES, example: 'credit_check' })
+  type!: ConsentType;
+
+  @ApiProperty({ example: 'CC-2026.1' })
+  termsVersion!: string;
+
+  @ApiProperty({ enum: CHANNELS, example: 'mobile' })
+  channel!: (typeof CHANNELS)[number];
+
+  @ApiProperty({ format: 'date-time', description: 'When the system recorded the consent' })
+  recordedAt!: string;
+}
+
+export class ApplicationDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ example: 'PL' })
+  productCode!: string;
+
+  @ApiProperty({
+    type: 'integer',
+    example: 1,
+    description: 'Product version the application is pinned to',
+  })
+  productVersion!: number;
+
+  @ApiProperty({ example: '150000.00', description: 'A decimal string' })
+  amount!: string;
+
+  @ApiProperty({ type: 'integer', example: 24 })
+  tenorMonths!: number;
+
+  @ApiProperty({ example: '85000.00', description: 'A decimal string' })
+  declaredMonthlyIncome!: string;
+
+  @ApiProperty({ type: ApplicantViewDto })
+  applicant!: ApplicantViewDto;
+
+  @ApiProperty({ example: 'SYN-ACCT-0001' })
+  disbursementAccountRef!: string;
+
+  @ApiProperty({ enum: CHANNELS, example: 'mobile' })
+  channel!: (typeof CHANNELS)[number];
+
+  @ApiProperty({ format: 'date-time' })
+  submittedAt!: string;
+
+  @ApiProperty({ type: [ConsentRecordDto] })
+  consents!: ConsentRecordDto[];
+}
+
+const toDto = (a: ApplicationRecord): ApplicationDto => ({
+  id: a.id,
+  productCode: a.productCode,
+  productVersion: a.productVersion,
+  amount: formatMoney(a.amount),
+  tenorMonths: a.tenorMonths,
+  declaredMonthlyIncome: formatMoney(a.declaredMonthlyIncome),
+  applicant: { reference: a.customerRef, fullName: a.fullName, birthDate: a.birthDate },
+  disbursementAccountRef: a.disbursementAccountRef,
+  channel: a.channel,
+  submittedAt: a.submittedAt.toISOString(),
+  consents: a.consents.map((c) => ({ ...c, recordedAt: c.recordedAt.toISOString() })),
+});
+
+@ApiTags('applications')
+@Channel()
+@Controller('applications')
+export class ApplicationsController {
+  constructor(private readonly intake: IntakeService) {}
+
+  @Post()
+  @ApiCreatedResponse({ type: ApplicationDto, description: 'The submitted application' })
+  @ApiBadRequestResponse({
+    description:
+      'Invalid body (each field listed in errors), or X-Customer-Ref missing or malformed',
+  })
+  @ApiUnprocessableEntityResponse({
+    description: 'Missing consents, unknown product, or amount, tenor or income outside the rules',
+  })
+  async submit(
+    @Body() body: SubmitApplicationDto,
+    @CurrentChannel() channel: ChannelPrincipal,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ApplicationDto> {
+    const application = await this.intake.submit(channel.tenantId, channel.customerRef, {
+      productCode: body.productCode,
+      amount: money(body.amount),
+      tenorMonths: body.tenorMonths,
+      declaredMonthlyIncome: money(body.declaredMonthlyIncome),
+      fullName: body.applicant.fullName,
+      birthDate: body.applicant.birthDate,
+      disbursementAccountRef: body.disbursementAccountRef,
+      channel: body.channel,
+      consents: body.consents.map(({ type, termsVersion }) => ({ type, termsVersion })),
+    });
+    res.location(`/v1/applications/${application.id}`);
+    return toDto(application);
+  }
+
+  @Get(':id')
+  @ApiOkResponse({ type: ApplicationDto })
+  @ApiNotFoundResponse({ description: "Not this tenant's and this borrower's application" })
+  async get(
+    @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) id: string,
+    @CurrentChannel() channel: ChannelPrincipal,
+  ): Promise<ApplicationDto> {
+    const application = await this.intake.get(channel.tenantId, id);
+    if (!application || application.customerRef !== channel.customerRef)
+      throw new NotFoundException('Application not found');
+    return toDto(application);
+  }
+}
