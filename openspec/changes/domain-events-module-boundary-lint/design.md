@@ -112,10 +112,10 @@ This block is added to the root `eslint.config.mjs`. It covers only `apps/api/sr
 
 `test/platform-domain-events.e2e-spec.ts` follows the convention for capabilities without an HTTP endpoint (openspec/config.yaml):
 
-- **Modules under test.** The file defines a test-only `PublisherModule`, whose controller has `POST /test-events` that publishes `ApplicationSubmitted` and returns 201 `{ id }`, and a `SubscriberModule`. Both are compiled alongside `AppModule`.
+- **Modules under test.** The file defines a test-only `PublisherModule`, whose controller has `POST /test-events` that publishes `ApplicationSubmitted` and returns 201 `{ id }`, and two subscriber modules (`SubscriberModule`, `SecondSubscriberModule`). All are compiled alongside `AppModule`.
 - **Waiting for delivery.** Each subscriber resolves a promise that the test awaits.
-- **Logging.** The log Scenario spies on `Logger.prototype.error` and on `console`.
-- **Lint Scenarios.** The three lint Scenarios call ESLint's Node API, `new ESLint({ cwd: repoRoot }).lintText(code, { filePath })`, with a virtual `filePath` inside the module the Scenario names. Each asserts on the `boundaries/dependencies` messages. Nothing is written to disk.
+- **Logging.** The log Scenario spies on every `Logger.prototype` level and on `process.stdout`/`process.stderr` writes.
+- **Lint Scenarios.** The three lint Scenarios run the ESLint CLI in a child process (`eslint --format json --stdin --stdin-filename <path>`), with a virtual path inside the module the Scenario names. A child process because Jest cannot load the ESM `eslint.config.mjs` in-process (ESLint's Node API needs `--experimental-vm-modules` there). Each asserts on the `boundaries/dependencies` messages. Nothing is written to disk.
 - **Payloads.** All payload data is synthetic (`Synthetic Applicant One`, `1990-01-01`).
 
 ## Decisions from the grill
@@ -129,7 +129,7 @@ This block is added to the root `eslint.config.mjs`. It covers only `apps/api/sr
 7. `EventBus` and a `@Global() EventsModule` live in `common/events.ts`. **Why:** one singleton per app instance; a module-level singleton would carry listeners over from one test app to the next.
 8. The payload fields are as in the table above, and `DecisionMade.outcome` includes `'referred'`. **Why:** these are the minimum each F1/F6 hand-off needs.
 9. Lint elements are `common`, `module` and `app`, and `test/` is exempt. `platform/index.ts` is added. Only `eslint-plugin-boundaries` is added, using its bundled node resolver. **Why:** the issue names this plugin, and tests seed through entities.
-10. A test-only publisher module and subscriber module live in the e2e file, and the lint Scenarios use ESLint's `lintText`. **Why:** no real publisher or subscriber exists yet.
+10. A test-only publisher module and subscriber module live in the e2e file, and the lint Scenarios run the ESLint CLI on stdin. **Why:** no real publisher or subscriber exists yet.
 11. The bus does not filter by tenant. A Scenario proves each event keeps its publisher's tenant. **Why:** the openspec tenant rule, and subscribers own tenant scoping.
 12. There is one capability, `platform-domain-events`, with three requirements. **Why:** the lint exists to protect the same seams the events cross.
 
