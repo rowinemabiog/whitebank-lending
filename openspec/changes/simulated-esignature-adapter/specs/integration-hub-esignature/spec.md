@@ -42,14 +42,14 @@ The simulated e-signature provider SHALL use synthetic data only and behave dete
 #### Scenario: Outage persona returns provider unavailable for e-signature
 
 - **GIVEN** the e-signature provider runs in simulated mode with a timeout of 200 ms
-- **WHEN** a module creates an envelope for signer `SYN-OUTAGE`
-- **THEN** the request fails within 200 ms with a provider-unavailable error naming category `esignature`, with reason `outage`
+- **WHEN** a module creates an envelope for signer `SYN-OUTAGE`, and signs an envelope as `SYN-OUTAGE`
+- **THEN** each request fails within 200 ms with a provider-unavailable error naming category `esignature`, with reason `outage`
 
 #### Scenario: Malformed e-signature reply returns provider unavailable without a crash
 
 - **GIVEN** the e-signature provider runs in simulated mode
-- **WHEN** a module creates an envelope for signer `SYN-MALFORMED`
-- **THEN** the request fails with a provider-unavailable error naming category `esignature`, with reason `malformed`
+- **WHEN** a module creates an envelope for signer `SYN-MALFORMED`, and signs an envelope as `SYN-MALFORMED`
+- **THEN** each request fails with a provider-unavailable error naming category `esignature`, with reason `malformed`
 - **AND** the API keeps serving: a following envelope for `SYN-F1-PRIME` is created and signed
 
 ### Requirement: E-signature failures become provider unavailable (LND-IH-003)
@@ -59,8 +59,8 @@ The system SHALL end every e-signature request within the configured e-signature
 #### Scenario: Unanswered e-signature request times out as provider unavailable
 
 - **GIVEN** the e-signature provider runs in simulated mode with a timeout of 200 ms
-- **WHEN** a module creates an envelope for signer `SYN-TIMEOUT`
-- **THEN** the request fails after about 200 ms, and in under 1 second, with a provider-unavailable error naming category `esignature`, with reason `timeout`
+- **WHEN** a module creates an envelope for signer `SYN-TIMEOUT`, and signs an envelope as `SYN-TIMEOUT`
+- **THEN** each request fails after about 200 ms, and in under 1 second, with a provider-unavailable error naming category `esignature`, with reason `timeout`
 
 #### Scenario: Invalid e-signature timeout is refused
 
@@ -98,11 +98,11 @@ The e-signature provider mode SHALL come from deployment configuration and be on
 
 ### Requirement: E-signature conformance suite (LND-IH-009)
 
-The system SHALL provide a conformance suite for e-signature providers. Given a provider, a signer reference and the expected mode, it SHALL report every way the provider breaks the contract or the mode label, including wrong document hashes and an unknown envelope that is not refused. A provider SHALL pass it in the automated test suite before it can be enabled.
+The system SHALL provide a conformance suite for e-signature providers. Given a provider, a signer reference and the expected mode, it SHALL report every way the provider breaks the contract or the mode label, including wrong document hashes, and an unknown envelope or a signer not on the envelope that is not refused. A provider SHALL pass it in the automated test suite before it can be enabled.
 
 #### Scenario: E-signature conformance suite passes the simulator and fails a broken provider
 
-- **GIVEN** the e-signature provider runs in simulated mode, and a deliberately broken provider returns unlabelled certificates with wrong document hashes
+- **GIVEN** the e-signature provider runs in simulated mode, and a deliberately broken provider returns unlabelled certificates with wrong document hashes and signs any envelope for any signer
 - **WHEN** the conformance suite runs against the simulated provider and against the broken provider
 - **THEN** it reports no failures for the simulated provider
 - **AND** it reports failures for the broken provider

@@ -33,6 +33,7 @@ export interface Persona {
     employer: string;
     monthsOfHistory: number;
   }>;
+  esignature?: Behaviour<never>;
 }
 
 export const PERSONAS: Record<string, Persona> = {
@@ -64,6 +65,7 @@ export const PERSONAS: Record<string, Persona> = {
         monthsOfHistory: 24,
       },
     },
+    esignature: { delayMs: 100 },
   },
   'SYN-F6-SANCTIONS': {
     label: 'F6 sanctions hit (the hit is the AML adapter’s; the bureau file is ordinary)',
@@ -134,6 +136,7 @@ export const PERSONAS: Record<string, Persona> = {
     aml: { fail: 'outage' },
     fraud: { fail: 'outage' },
     income: { fail: 'outage' },
+    esignature: { fail: 'outage' },
   },
   'SYN-TIMEOUT': {
     label: 'Provider never answers',
@@ -142,6 +145,7 @@ export const PERSONAS: Record<string, Persona> = {
     aml: { fail: 'timeout' },
     fraud: { fail: 'timeout' },
     income: { fail: 'timeout' },
+    esignature: { fail: 'timeout' },
   },
   'SYN-MALFORMED': {
     label: 'Provider replies off-contract',
@@ -150,5 +154,6 @@ export const PERSONAS: Record<string, Persona> = {
     aml: { fail: 'malformed' },
     fraud: { fail: 'malformed' },
     income: { fail: 'malformed' },
+    esignature: { fail: 'malformed' },
   },
 };

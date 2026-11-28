@@ -41,7 +41,7 @@ Also:
 | `simulated/personas.ts`                             | `esignature?: Behaviour<never>` on `Persona`; blocks on four personas |
 | `integration-hub.module.ts`                         | `...esignatureProviders` after `...fraudProviders`; export the client |
 | `index.ts`                                          | client, types, `EnvelopeNotFound`, conformance function and subjects  |
-| `apps/api/.env.example`                             | `ESIGNATURE_MODE=simulated`, commented `ESIGNATURE_TIMEOUT_MS`        |
+| `apps/api/.env.example`                             | `ESIGNATURE_MODE=simulated`, `ESIGNATURE_TIMEOUT_MS=5000`             |
 | `apps/api/test/platform-channel-access.e2e-spec.ts` | its production boot also sets `ESIGNATURE_MODE: 'simulated'`          |
 
 New tests: `apps/api/test/integration-hub-esignature.e2e-spec.ts` and `apps/api/test/fixtures/broken-esignature.ts`.
@@ -131,7 +131,7 @@ private readonly envelopes = new Map<
 - **`sign`.** It first runs `simulate()` for the signer, with a malformed payload of `{ envelopeId, signerRef, signedAt: <now>, documents: [] }`. Then:
   - an unknown id, or a `signerRef` that is not the envelope's, throws `EnvelopeNotFound`;
   - an envelope that is already signed returns its stored certificate;
-  - otherwise it builds the certificate with `signedAt: new Date().toISOString()`, stores it and returns it.
+  - otherwise it builds the certificate with `signedAt: new Date().toISOString()` and stores it. It returns a `structuredClone`, so a caller cannot change the stored certificate.
 
 ### Guard
 
@@ -169,7 +169,7 @@ runEsignatureConformance(client, subjects, expectedMode): Promise<string[]>
 2. Prefix each `reportEnvelopeProblems` message with `envelope:`, and check the mode label.
 3. Sign it. A throw is a failure, and the suite skips to step 5.
 4. Prefix each `reportCertificateProblems` message with `certificate:`, and check the mode label. Then check that `documents` holds exactly the two names, each with the SHA-256 of its content. Order does not matter.
-5. Sign `randomUUID()` as the signer. Anything other than a rejection with `EnvelopeNotFound` is the failure `unknown envelope: not refused as not found`.
+5. Sign `randomUUID()` as the signer. Anything other than a rejection with `EnvelopeNotFound` is the failure `unknown envelope: not refused as not found`. Then sign the step 1 envelope as `<signer>-OTHER`; anything but `EnvelopeNotFound` is `signer not on the envelope: not refused as not found`.
 
 The suite never uses failure personas.
 
@@ -179,7 +179,7 @@ The suite never uses failure personas.
 
 - `createEnvelope` returns `{ envelopeId: 'broken' }`, with no `providerMode`;
 - `sign` returns a certificate that echoes the request, has no `providerMode`, and gives each document `sha256: '0'.repeat(64)`;
-- `sign` never throws, so an unknown envelope is accepted.
+- `sign` never throws, so an unknown envelope or a signer not on it is accepted.
 
 The suite reports failures naming `providerMode`, `sha256` and the unknown envelope.
 
