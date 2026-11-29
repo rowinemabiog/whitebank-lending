@@ -15,6 +15,32 @@ import {
   QuoteLine,
 } from './core-banking';
 
+const CORE_FIXED_HOLIDAYS_MMDD = new Set([
+  '01-01',
+  '04-09',
+  '05-01',
+  '06-12',
+  '11-30',
+  '12-25',
+  '12-30',
+]);
+
+export function dueDates(valueDate: string, n: number): string[] {
+  const [y, m, d] = valueDate.split('-').map(Number);
+  return Array.from({ length: n }, (_, i) => {
+    const lastDay = new Date(Date.UTC(y, m + i + 1, 0)).getUTCDate();
+    const due = new Date(Date.UTC(y, m + i, Math.min(d, lastDay)));
+    const iso = () => due.toISOString().slice(0, 10);
+    while (
+      due.getUTCDay() === 0 ||
+      due.getUTCDay() === 6 ||
+      CORE_FIXED_HOLIDAYS_MMDD.has(iso().slice(5))
+    )
+      due.setUTCDate(due.getUTCDate() + 1);
+    return iso();
+  });
+}
+
 // Synthetic catalogue (LND-IH-007). SIM-OUTAGE is reserved: it always fails as unavailable.
 const METHODS: Record<string, 'add-on' | 'annuity'> = { 'SIM-PL': 'add-on', 'SIM-HL': 'annuity' };
 
@@ -94,9 +120,23 @@ export class SimulatedCoreBanking extends CoreBankingClient {
 
   async createLoanAccount(request: LoanAccountRequest): Promise<LoanAccount> {
     if (request.settlementAccountRef === 'SYN-ACCT-OUTAGE') throw new CoreUnavailable();
+    const { schedule } = await this.quote(
+      request.coreProductCode,
+      request.principal,
+      request.tenorMonths,
+      request.annualRate,
+    );
+    const due = dueDates(request.valueDate, schedule.length);
     return {
       providerMode: 'simulated',
       loanReference: reference('SIM-LN', request.idempotencyKey),
+      schedule: schedule.map((l, i) => ({
+        number: l.period,
+        dueDate: due[i],
+        principal: l.principal,
+        interest: l.interest,
+        total: l.installment,
+      })),
     };
   }
 

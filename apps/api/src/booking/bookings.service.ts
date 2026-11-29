@@ -15,6 +15,7 @@ import type { StaffPrincipal } from '../platform';
 import { OffersService } from '../self-service';
 import { CasesService } from '../workflow';
 import { Booking } from './booking.entity';
+import { RepaymentScheduleLine } from './repayment-schedule-line.entity';
 
 export interface ChecklistItem {
   label: string;
@@ -28,6 +29,15 @@ export interface Checklist {
   items: ChecklistItem[];
   booking: Booking | null;
 }
+
+export interface BookingResult {
+  booking: Booking;
+  schedule: RepaymentScheduleLine[];
+  created: boolean;
+}
+
+// en-CA formats as YYYY-MM-DD.
+const manilaDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' });
 
 const item = (label: string, passed: boolean, ok: string, fail: string): ChecklistItem => ({
   label,
@@ -149,10 +159,7 @@ export class BookingsService {
     return { booking, created: true };
   }
 
-  async approve(
-    staff: StaffPrincipal,
-    applicationId: string,
-  ): Promise<{ booking: Booking; created: boolean } | null> {
+  async approve(staff: StaffPrincipal, applicationId: string): Promise<BookingResult | null> {
     const { tenantId } = staff;
     const inspected = await this.inspect(tenantId, applicationId);
     if (!inspected) return null;
@@ -161,7 +168,8 @@ export class BookingsService {
     if (!booking) throw new ConflictException('This application has no booking to approve');
     if (booking.makerUserId === staff.userId)
       throw new ForbiddenException('You prepared this booking; a different user must approve it');
-    if (booking.bookedAt) return { booking, created: false };
+    if (booking.bookedAt)
+      return { booking, schedule: await this.schedule(booking), created: false };
     if (!checklist.ready || !offer)
       throw new UnprocessableEntityException(
         checklist.items.filter((i) => !i.passed).map((i) => i.label),
@@ -175,6 +183,7 @@ export class BookingsService {
       tenorMonths: offer.tenorMonths,
       annualRate: offer.annualRate,
       settlementAccountRef: application.disbursementAccountRef,
+      valueDate: manilaDate.format(new Date()),
     });
     const disbursement = await this.core.disburse({
       idempotencyKey: `${booking.id}-disbursement`,
@@ -182,30 +191,60 @@ export class BookingsService {
       amount: offer.amount,
       toAccountRef: application.disbursementAccountRef,
     });
-    const { affected } = await this.db
-      .createQueryBuilder()
-      .update(Booking)
-      .set({
-        checkerUserId: staff.userId,
-        checkerName: staff.displayName,
-        coreLoanReference: account.loanReference,
-        disbursementReference: disbursement.disbursementReference,
-        providerMode: disbursement.providerMode,
-        bookedAt: () => 'now()',
-      })
-      .where('id = :id AND tenant_id = :tenantId AND booked_at IS NULL', {
-        id: booking.id,
-        tenantId,
-      })
-      .execute();
+    const won = await this.db.transaction(async (tx) => {
+      const { affected } = await tx
+        .createQueryBuilder()
+        .update(Booking)
+        .set({
+          checkerUserId: staff.userId,
+          checkerName: staff.displayName,
+          coreLoanReference: account.loanReference,
+          disbursementReference: disbursement.disbursementReference,
+          providerMode: disbursement.providerMode,
+          bookedAt: () => 'now()',
+        })
+        .where('id = :id AND tenant_id = :tenantId AND booked_at IS NULL', {
+          id: booking.id,
+          tenantId,
+        })
+        .execute();
+      if (affected)
+        await tx
+          .getRepository(RepaymentScheduleLine)
+          .insert(account.schedule.map((l) => ({ ...l, tenantId, bookingId: booking.id })));
+      return !!affected;
+    });
     const booked = (await this.find(tenantId, applicationId))!;
-    if (!affected) return { booking: booked, created: false };
+    const schedule = await this.schedule(booked);
+    if (!won) return { booking: booked, schedule, created: false };
     this.bus.publish('LoanBooked', tenantId, {
       applicationId,
       bookingId: booked.id,
       coreLoanReference: booked.coreLoanReference!,
     });
-    return { booking: booked, created: true };
+    return { booking: booked, schedule, created: true };
+  }
+
+  /** The booking with its accepted amount, disbursement account and stored schedule; null when there is none. */
+  async read(tenantId: string, applicationId: string) {
+    const inspected = await this.inspect(tenantId, applicationId);
+    const booking = inspected?.checklist.booking;
+    if (!booking) return null;
+    return {
+      booking,
+      schedule: await this.schedule(booking),
+      amount: inspected.offer!.amount,
+      disbursementAccountRef: inspected.application.disbursementAccountRef,
+    };
+  }
+
+  /** Empty until booked, so unbooked bookings cost no query. */
+  async schedule(booking: Booking): Promise<RepaymentScheduleLine[]> {
+    if (!booking.bookedAt) return [];
+    return this.db.getRepository(RepaymentScheduleLine).find({
+      where: { tenantId: booking.tenantId, bookingId: booking.id },
+      order: { number: 'ASC' },
+    });
   }
 
   private find(tenantId: string, applicationId: string) {

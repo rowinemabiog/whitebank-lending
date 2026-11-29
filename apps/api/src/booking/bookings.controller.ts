@@ -29,8 +29,26 @@ import type { ProviderMode } from '../integration-hub';
 import { CurrentStaff, Roles, type StaffPrincipal } from '../platform';
 import type { Booking } from './booking.entity';
 import { BookingsService } from './bookings.service';
+import type { RepaymentScheduleLine } from './repayment-schedule-line.entity';
 
 const KEY = /^[A-Za-z0-9_-]{1,64}$/;
+
+export class ScheduleLineDto {
+  @ApiProperty({ type: 'integer', example: 1 })
+  number!: number;
+
+  @ApiProperty({ format: 'date', example: '2027-01-04', description: 'A business day in core' })
+  dueDate!: string;
+
+  @ApiProperty({ example: '6250.00' })
+  principal!: string;
+
+  @ApiProperty({ example: '1800.00' })
+  interest!: string;
+
+  @ApiProperty({ example: '8050.00' })
+  total!: string;
+}
 
 export class BookingDto {
   @ApiProperty({ format: 'uuid' })
@@ -71,6 +89,21 @@ export class BookingDto {
 
   @ApiProperty({ type: Date, format: 'date-time', nullable: true })
   bookedAt!: Date | null;
+
+  @ApiProperty({
+    type: [ScheduleLineDto],
+    description:
+      'The repayment schedule core returned at booking, a read-only snapshot (ADR-0003 R1); empty until booked',
+  })
+  schedule!: ScheduleLineDto[];
+}
+
+export class BookingDetailDto extends BookingDto {
+  @ApiProperty({ example: '150000.00', description: 'The accepted amount, the one disbursed' })
+  amount!: string;
+
+  @ApiProperty({ example: 'SYN-ACCT-F1-0001' })
+  disbursementAccountRef!: string;
 }
 
 export class ReadyCaseDto {
@@ -127,7 +160,7 @@ export class ChecklistDto {
   booking!: BookingDto | null;
 }
 
-const toBookingDto = (b: Booking): BookingDto => ({
+const toBookingDto = (b: Booking, schedule: RepaymentScheduleLine[] = []): BookingDto => ({
   id: b.id,
   applicationId: b.applicationId,
   makerName: b.makerName,
@@ -138,6 +171,13 @@ const toBookingDto = (b: Booking): BookingDto => ({
   disbursementReference: b.disbursementReference,
   providerMode: b.providerMode,
   bookedAt: b.bookedAt,
+  schedule: schedule.map((l) => ({
+    number: l.number,
+    dueDate: l.dueDate,
+    principal: formatMoney(l.principal),
+    interest: formatMoney(l.interest),
+    total: formatMoney(l.total),
+  })),
 });
 
 @ApiTags('bookings')
@@ -177,7 +217,28 @@ export class BookingsController {
   ): Promise<ChecklistDto> {
     const c = await this.bookings.checklist(staff.tenantId, id);
     if (!c) throw new NotFoundException('Application not found');
-    return { ...c, booking: c.booking && toBookingDto(c.booking) };
+    return {
+      ...c,
+      booking: c.booking && toBookingDto(c.booking, await this.bookings.schedule(c.booking)),
+    };
+  }
+
+  @Get(':applicationId')
+  @Roles('branch', 'officer', 'approver', 'ops')
+  @ApiOkResponse({ type: BookingDetailDto, description: 'The booking with its schedule' })
+  @ApiForbiddenResponse({ description: 'Not a case or booking role' })
+  @ApiNotFoundResponse({ description: 'The tenant has no booking for this application' })
+  async read(
+    @Param('applicationId', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) id: string,
+    @CurrentStaff() staff: StaffPrincipal,
+  ): Promise<BookingDetailDto> {
+    const r = await this.bookings.read(staff.tenantId, id);
+    if (!r) throw new NotFoundException('Booking not found');
+    return {
+      ...toBookingDto(r.booking, r.schedule),
+      amount: formatMoney(r.amount),
+      disbursementAccountRef: r.disbursementAccountRef,
+    };
   }
 
   @Post(':applicationId/approval')
@@ -197,7 +258,7 @@ export class BookingsController {
     const result = await this.bookings.approve(staff, id);
     if (!result) throw new NotFoundException('Application not found');
     res.status(result.created ? HttpStatus.CREATED : HttpStatus.OK);
-    return toBookingDto(result.booking);
+    return toBookingDto(result.booking, result.schedule);
   }
 
   @Post(':applicationId')

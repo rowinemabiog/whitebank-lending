@@ -9,6 +9,7 @@ import { AmlEscalation } from '../../src/compliance/aml-escalation.entity';
 import { configureApp } from '../../src/configure-app';
 import { PL_RULE_SET_V1, seedDemoData } from '../../src/db/seed';
 import { Booking } from '../../src/booking/booking.entity';
+import { RepaymentScheduleLine } from '../../src/booking/repayment-schedule-line.entity';
 import { DecisionRecord, RuleSet } from '../../src/decisioning/decision.entity';
 import { Agreement, LoanDocument } from '../../src/documents/agreement.entity';
 import { ApplicationDocument, StatementAnalysisRecord } from '../../src/documents/statement.entity';
@@ -63,6 +64,7 @@ export function statementWorld() {
       await tx.query('ALTER TABLE "decision_records" ENABLE TRIGGER "decision_records_immutable"');
     });
     for (const entity of [
+      RepaymentScheduleLine,
       Booking,
       Agreement,
       AmlEscalation,

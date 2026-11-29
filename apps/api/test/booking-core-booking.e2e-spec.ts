@@ -5,8 +5,9 @@ import request from 'supertest';
 import { DataSource, In } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { Booking } from '../src/booking/booking.entity';
+import { RepaymentScheduleLine } from '../src/booking/repayment-schedule-line.entity';
 import { EventBus, type DomainEvent } from '../src/common/events';
-import { money } from '../src/common/money';
+import { Decimal, formatAmount, money } from '../src/common/money';
 import { configureApp } from '../src/configure-app';
 import { PL_RULE_SET_V1 } from '../src/db/seed';
 import { DecisionRecord, RuleSet } from '../src/decisioning/decision.entity';
@@ -73,6 +74,7 @@ describe('booking-core-booking', () => {
       await tx.query('ALTER TABLE "decision_records" ENABLE TRIGGER "decision_records_immutable"');
     });
     for (const entity of [
+      RepaymentScheduleLine,
       Booking,
       Agreement,
       Offer,
@@ -221,8 +223,13 @@ describe('booking-core-booking', () => {
     (await db.getRepository(Booking).findOneBy({ applicationId }))!;
   const bookedFor = (applicationId: string) =>
     booked.filter((e) => e.payload.applicationId === applicationId);
+  const linesOf = async (applicationId: string) =>
+    db
+      .getRepository(RepaymentScheduleLine)
+      .countBy({ bookingId: (await bookingOf(applicationId)).id });
   const expectNotBooked = async (applicationId: string) => {
     expect((await bookingOf(applicationId)).coreLoanReference).toBeNull();
+    expect(await linesOf(applicationId)).toBe(0);
     await settle();
     expect(bookedFor(applicationId)).toHaveLength(0);
   };
@@ -327,7 +334,9 @@ describe('booking-core-booking', () => {
       coreLoanReference: first.body.coreLoanReference,
       disbursementReference: first.body.disbursementReference,
       bookedAt: first.body.bookedAt,
+      schedule: first.body.schedule,
     });
+    expect(again.body.schedule).toHaveLength(24);
     expect(createLoanAccount).not.toHaveBeenCalled();
     expect(disburse).not.toHaveBeenCalled();
     await settle();
@@ -360,8 +369,10 @@ describe('booking-core-booking', () => {
     const [a, b] = responses.map((r) => r.body as Record<string, string>);
     expect(a.coreLoanReference).toBe(b.coreLoanReference);
     expect(a.disbursementReference).toBe(b.disbursementReference);
+    expect(a.schedule).toEqual(b.schedule);
     await settle();
     expect(bookedFor(applicationId)).toHaveLength(1);
+    expect(await linesOf(applicationId)).toBe(24);
   });
 
   it('Approving an unsubmitted application is refused', async () => {
@@ -407,6 +418,107 @@ describe('booking-core-booking', () => {
         { tenantId: shared.tenantId, id: applicationId },
         { disbursementAccountRef: 'SYN-ACCT-F1-0001' },
       );
+    const retried = await approve(shared.checker, applicationId);
+    expect(retried.status).toBe(201);
+    expect(retried.body.schedule).toHaveLength(24);
+    expect(await linesOf(applicationId)).toBe(24);
+  });
+
+  type Line = {
+    number: number;
+    dueDate: string;
+    principal: string;
+    interest: string;
+    total: string;
+  };
+  const sum = (lines: Line[], key: 'principal' | 'interest' | 'total') =>
+    lines.reduce((acc, l) => acc.plus(l[key]), new Decimal(0)).toFixed(2);
+
+  it('The stored schedule reconciles with the offer and the signed disclosure', async () => {
+    const applicationId = await submitted();
+
+    const res = await approve(shared.checker, applicationId);
+
+    expect(res.status).toBe(201);
+    const schedule = res.body.schedule as Line[];
+    expect(schedule.map((l) => l.number)).toEqual(Array.from({ length: 24 }, (_, i) => i + 1));
+    expect(schedule.every((l, i) => i === 0 || l.dueDate > schedule[i - 1].dueDate)).toBe(true);
+    const offer = (await db
+      .getRepository(Offer)
+      .findOneBy({ tenantId: shared.tenantId, applicationId }))!;
+    expect(sum(schedule, 'principal')).toBe('150000.00');
+    expect(sum(schedule, 'interest')).toBe(offer.totalInterest!.toFixed(2));
+    expect(sum(schedule, 'total')).toBe(offer.totalRepayable!.toFixed(2));
+    const agreement = (await db
+      .getRepository(Agreement)
+      .findOneBy({ tenantId: shared.tenantId, applicationId }))!;
+    expect(agreement.signedAt).not.toBeNull();
+    const disclosure = (await db.getRepository(LoanDocument).findOneBy({
+      tenantId: shared.tenantId,
+      agreementId: agreement.id,
+      kind: 'disclosure_statement',
+    }))!;
+    for (const l of schedule)
+      expect(disclosure.content).toContain(
+        `<tr><td>${l.number}</td><td>${formatAmount(money(l.total))}</td><td>${formatAmount(money(l.principal))}</td><td>${formatAmount(money(l.interest))}</td>`,
+      );
+  });
+
+  const read = (token: string, applicationId: string) =>
+    get(token, `/v1/bookings/${applicationId}`);
+
+  it("A loan officer reads a booked loan's schedule", async () => {
+    const applicationId = await submitted();
     expect((await approve(shared.checker, applicationId)).status).toBe(201);
+    const officer = await staffUser(shared.tenantId, ['officer']);
+
+    const res = await read(officer, applicationId);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      coreLoanReference: expect.stringMatching(/^SIM-LN-/),
+      providerMode: 'simulated',
+      amount: '150000.00',
+      disbursementAccountRef: 'SYN-ACCT-F1-0001',
+    });
+    expect(res.body.schedule).toHaveLength(24);
+    for (const l of res.body.schedule as Line[])
+      expect(l).toEqual({
+        number: expect.any(Number),
+        dueDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        principal: expect.any(String),
+        interest: expect.any(String),
+        total: expect.any(String),
+      });
+  });
+
+  it('A submitted, unbooked booking has an empty schedule', async () => {
+    const applicationId = await submitted();
+
+    const res = await read(shared.maker, applicationId);
+
+    expect(res.status).toBe(200);
+    expect(res.body.coreLoanReference).toBeNull();
+    expect(res.body.schedule).toEqual([]);
+  });
+
+  it('Reading a booking needs a case or booking role', async () => {
+    const applicationId = await submitted();
+    expect((await approve(shared.checker, applicationId)).status).toBe(201);
+    const collections = await staffUser(shared.tenantId, ['collections']);
+
+    expectProblem(await read(collections, applicationId), 403);
+  });
+
+  it("Another tenant's booking is not visible", async () => {
+    const applicationId = await submitted();
+    expect((await approve(shared.checker, applicationId)).status).toBe(201);
+    const otherTenantId = randomUUID();
+    tenants.push(otherTenantId);
+    const outsider = await staffUser(otherTenantId, ['officer']);
+    const insider = await staffUser(shared.tenantId, ['officer']);
+
+    expectProblem(await read(outsider, applicationId), 404);
+    expect((await read(insider, applicationId)).status).toBe(200);
   });
 });

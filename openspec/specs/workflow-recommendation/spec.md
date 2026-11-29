@@ -155,7 +155,7 @@ On a case in `review` with no open document request, an officer's "Next action" 
 
 ### Requirement: Only officers can recommend from the case screen (LND-WF-006)
 
-Only an officer on a case in `review` with no open document request SHALL see the "Recommend decision" button. On a case in `approval`, the Next action card SHALL show the latest recommendation read-only. While a document request is open, it SHALL show the waiting message of the document request. Otherwise it SHALL say `No action for your role at this stage.`
+Only an officer on a case in `review` with no open document request SHALL see the "Recommend decision" button. On a case in `approval`, the Next action card SHALL show the latest recommendation read-only. While a document request is open, it SHALL show the waiting message of the document request. On a case in `disbursed`, it SHALL show the booked loan (`booking-core-booking`). Otherwise it SHALL say `No action for your role at this stage.`
 
 #### Scenario: An approver sees no recommend form
 

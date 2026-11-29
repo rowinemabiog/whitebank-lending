@@ -1,5 +1,5 @@
 import { money } from '../../common/money';
-import { SimulatedCoreBanking } from './simulated-core-banking';
+import { dueDates, SimulatedCoreBanking } from './simulated-core-banking';
 
 // Edge cases outside the spec fixtures (see the e2e suite for those).
 describe('SimulatedCoreBanking', () => {
@@ -21,5 +21,14 @@ describe('SimulatedCoreBanking', () => {
     const start = performance.now();
     await core.quote('SIM-HL', money('5000000.00'), 360, money('9.50'));
     expect(performance.now() - start).toBeLessThan(250);
+  });
+
+  it('clamps due dates to month end and rolls them past weekends and holidays', () => {
+    const fromJan31 = dueDates('2026-01-31', 24);
+    expect(fromJan31[0]).toBe('2026-03-02');
+    expect(fromJan31[2]).toBe('2026-04-30');
+    expect(fromJan31[23]).toBe('2028-01-31');
+    expect(dueDates('2026-05-12', 1)).toEqual(['2026-06-15']);
+    expect(dueDates('2026-11-25', 1)).toEqual(['2026-12-28']);
   });
 });
