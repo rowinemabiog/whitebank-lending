@@ -289,6 +289,24 @@ describe('workflow-case-tracking', () => {
     ]);
   });
 
+  it('Staff-assisted creation names the staff user', async () => {
+    const token = await officerOf(tenantA);
+    const applicationId = await submit(tenantA, {
+      channel: 'branch',
+      assistedByName: 'Synthetic Assisting Officer',
+    });
+    const { id } = (await caseOf(tenantA, applicationId))!;
+    const res = await get(`/v1/cases/${id}`, token);
+    expect(res.status).toBe(200);
+    expect(res.body.activity[0]).toEqual({
+      actor: 'Synthetic Assisting Officer',
+      action: 'Application submitted from branch',
+      occurredAt: expect.any(String),
+      stageBefore: null,
+      stageAfter: 'submitted',
+    });
+  });
+
   it('Open list excludes closed cases', async () => {
     const res = await get('/v1/cases', await signIn('officer'));
     expect(res.status).toBe(200);

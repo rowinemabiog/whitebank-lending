@@ -9,7 +9,7 @@ import {
 } from '@nestjs/swagger';
 import { Matches } from 'class-validator';
 import { CoreBankingClient, type KycStatus, type ProviderMode } from '../integration-hub';
-import { Channel } from '../platform';
+import { StaffOrChannel } from '../platform';
 
 export const CIF = /^[A-Za-z0-9_-]{1,64}$/;
 export const KYC_STATUSES = ['verified', 'expired', 'none'] as const satisfies readonly KycStatus[];
@@ -62,14 +62,14 @@ export class CustomerPrefillDto {
 }
 
 @ApiTags('customers')
-@Channel()
 @Controller('customers')
 export class CustomersController {
   constructor(private readonly core: CoreBankingClient) {}
 
   @Get(':cif/prefill')
+  @StaffOrChannel('branch', 'officer')
   @ApiOkResponse({ type: CustomerPrefillDto })
-  @ApiBadRequestResponse({ description: 'Malformed CIF, or X-Customer-Ref missing or malformed' })
+  @ApiBadRequestResponse({ description: 'Malformed CIF' })
   @ApiNotFoundResponse({ description: 'Core does not know this CIF' })
   @ApiServiceUnavailableResponse({ description: 'Core banking is unavailable' })
   async prefill(@Param() { cif }: CifParams): Promise<CustomerPrefillDto> {

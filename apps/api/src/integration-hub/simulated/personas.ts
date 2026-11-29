@@ -48,7 +48,7 @@ export interface Persona {
 
 export const PERSONAS: Record<string, Persona> = {
   'SYN-F1-PRIME': {
-    label: 'F1 prime borrower, auto-approved personal loan',
+    label: 'Prime borrower: auto-approve',
     core: {
       fullName: 'Synthetic Prime Borrower',
       birthDate: '1988-04-12',
@@ -109,7 +109,13 @@ export const PERSONAS: Record<string, Persona> = {
     },
   },
   'SYN-F2-THIN': {
-    label: 'F2 thin bureau file, referred; statements confirm salary',
+    label: 'Thin file: referred',
+    core: {
+      fullName: 'Synthetic Thin-File Borrower',
+      birthDate: '1999-03-08',
+      kycStatus: 'verified',
+      depositAccounts: [{ accountRef: 'SYN-ACCT-F2-0001', type: 'savings' }],
+    },
     bureau: {
       report: {
         score: null,
@@ -144,6 +150,16 @@ export const PERSONAS: Record<string, Persona> = {
         returnedItems: 0,
       },
     },
+  },
+  'SYN-BUREAU-OUTAGE': {
+    label: 'Bureau outage: manual review',
+    core: {
+      fullName: 'Synthetic Outage Borrower',
+      birthDate: '1985-11-20',
+      kycStatus: 'verified',
+      depositAccounts: [{ accountRef: 'SYN-ACCT-BO-0001', type: 'savings' }],
+    },
+    bureau: { fail: 'outage' },
   },
   'SYN-THIN-FILE': {
     label: 'Thin bureau file, too little history to score',

@@ -137,6 +137,12 @@ describe('integration-hub-credit-bureau', () => {
     expect(ms).toBeLessThan(200);
   });
 
+  it('Bureau outage persona fails only the bureau', async () => {
+    const { error } = await failure('SYN-BUREAU-OUTAGE');
+    expect(error).toBeInstanceOf(ProviderUnavailable);
+    expect([error.category, error.reason]).toEqual(['credit-bureau', 'outage']);
+  });
+
   it('Malformed reply returns provider unavailable without a crash', async () => {
     const { error } = await failure('SYN-MALFORMED');
     expect(error).toBeInstanceOf(ProviderUnavailable);

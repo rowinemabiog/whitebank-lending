@@ -44,6 +44,11 @@ export type CoreField = (typeof CORE_FIELDS)[number];
   'CHK_applications_core_link',
   `(core_customer_id IS NULL) = (core_kyc_status IS NULL) AND (core_customer_id IS NULL) = (core_provider_mode IS NULL) AND (core_customer_id IS NOT NULL OR fields_from_core = '{}')`,
 )
+@Check('CHK_applications_purpose', `purpose IS NULL OR char_length(purpose) BETWEEN 1 AND 200`)
+@Check(
+  'CHK_applications_assisted_by',
+  `(assisted_by_user_id IS NULL) = (assisted_by_name IS NULL) AND (assisted_by_user_id IS NULL OR channel = 'branch')`,
+)
 export class Application {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -92,6 +97,15 @@ export class Application {
 
   @Column({ name: 'fields_from_core', type: 'text', array: true, default: () => "'{}'" })
   fieldsFromCore!: CoreField[];
+
+  @Column({ type: 'text', nullable: true })
+  purpose!: string | null;
+
+  @Column({ name: 'assisted_by_user_id', type: 'uuid', nullable: true })
+  assistedByUserId!: string | null;
+
+  @Column({ name: 'assisted_by_name', type: 'text', nullable: true })
+  assistedByName!: string | null;
 
   @OneToMany(() => ConsentRecord, (consent) => consent.application)
   consents?: ConsentRecord[];

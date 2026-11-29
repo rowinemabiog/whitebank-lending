@@ -161,6 +161,7 @@ describe('intake-application-submission', () => {
       },
       disbursementAccountRef: 'SYN-ACCT-0001',
       channel: 'mobile',
+      purpose: null,
       submittedAt: expect.any(String),
       consents: expect.any(Array),
     });
@@ -312,6 +313,20 @@ describe('intake-application-submission', () => {
     const res = await read(created.body.id);
     expect(res.status).toBe(200);
     expect(res.body).toEqual(created.body);
+  });
+
+  it('Purpose is stored and read back', async () => {
+    const res = await submit({ ...validBody(), purpose: '  Debt consolidation  ' });
+    expect(res.status).toBe(201);
+    expect(res.body.purpose).toBe('Debt consolidation');
+    expect((await read(res.body.id)).body.purpose).toBe('Debt consolidation');
+  });
+
+  it('Purpose over 200 characters is rejected', async () => {
+    const res = await submit({ ...validBody(), purpose: 'x'.repeat(201) });
+    expectProblem(res, 400);
+    expect(res.body.errors.join(' ')).toMatch(/purpose/);
+    await expectNothingStored();
   });
 
   it("Another tenant's client gets 404", async () => {

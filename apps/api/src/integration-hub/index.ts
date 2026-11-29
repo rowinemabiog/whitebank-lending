@@ -16,6 +16,10 @@ export {
   type QuoteLine,
 } from './core-banking/core-banking';
 export {
+  simulatedCoreEnabled,
+  syntheticCoreCustomers,
+} from './core-banking/simulated-core-banking';
+export {
   CreditBureauClient,
   type ActiveLoan,
   type BureauInquiry,

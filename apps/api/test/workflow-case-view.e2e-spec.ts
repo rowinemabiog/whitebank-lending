@@ -9,8 +9,10 @@ import { money } from '../src/common/money';
 import { configureApp } from '../src/configure-app';
 import { PL_RULE_SET_V1, seedDemoData } from '../src/db/seed';
 import { DecisionRecord, RuleSet } from '../src/decisioning/decision.entity';
+import { Application } from '../src/intake/application.entity';
 import { StaffUser } from '../src/platform/staff-identity.entity';
 import { LoanProduct, LoanProductRate } from '../src/products/loan-product.entity';
+import { Offer } from '../src/self-service/offer.entity';
 import { Case } from '../src/workflow/case.entity';
 
 const PHASE1_TENANT = '00000000-0000-4000-8000-000000000001';
@@ -28,6 +30,7 @@ describe('workflow-case-view', () => {
   let db: DataSource;
   let bus: EventBus;
   const tenants: string[] = [];
+  const seededApplications: string[] = [];
 
   beforeAll(async () => {
     process.env.IDENTITY_MODE = 'simulated';
@@ -39,12 +42,19 @@ describe('workflow-case-view', () => {
 
   afterAll(async () => {
     const where = { tenantId: In(tenants) };
+    const assisted = { tenantId: PHASE1_TENANT, applicationId: In(seededApplications) };
     // The trigger refuses DELETE; lifting it inside one transaction hides that from other sessions.
     await db.transaction(async (tx) => {
       await tx.query('ALTER TABLE "decision_records" DISABLE TRIGGER "decision_records_immutable"');
       await tx.getRepository(DecisionRecord).delete(where);
+      await tx.getRepository(DecisionRecord).delete(assisted);
       await tx.query('ALTER TABLE "decision_records" ENABLE TRIGGER "decision_records_immutable"');
     });
+    await db.getRepository(Offer).delete(assisted);
+    await db.getRepository(Case).delete(assisted);
+    await db
+      .getRepository(Application)
+      .delete({ tenantId: PHASE1_TENANT, id: In(seededApplications) });
     await db.getRepository(RuleSet).delete(where);
     await db.getRepository(LoanProduct).delete(where);
     await db.getRepository(Case).delete(where);
@@ -146,6 +156,7 @@ describe('workflow-case-view', () => {
       customerRef: 'SYN-F1-PRIME',
       declaredMonthlyIncome: '78000.00',
       coreCustomerId: 'SYN-F1-PRIME',
+      purpose: null,
       consents: ['credit_check', 'data_processing', 'terms'].map((type) => ({
         type,
         termsVersion: 'v1',
@@ -156,6 +167,40 @@ describe('workflow-case-view', () => {
     for (const key of ['birthDate', 'fullName', 'disbursementAccountRef'])
       expect(json).not.toContain(`"${key}"`);
     expect(json).not.toContain('SYN-ACCT-F1-0001');
+  });
+
+  it('Case detail shows the loan purpose', async () => {
+    const token = await signIn('officer');
+    const submitted = await request(app.getHttpServer())
+      .post('/v1/assisted-applications')
+      .auth(token, { type: 'bearer' })
+      .send({
+        cif: 'SYN-F1-PRIME',
+        productCode: 'PL',
+        amount: '150000.00',
+        tenorMonths: 24,
+        declaredMonthlyIncome: '78000.00',
+        purpose: 'Home renovation',
+        applicant: { fullName: 'Synthetic Prime Borrower', birthDate: '1988-04-12' },
+        disbursementAccountRef: 'SYN-ACCT-F1-0001',
+        consents: [
+          { type: 'credit_check', termsVersion: 'CC-2026.1' },
+          { type: 'data_processing', termsVersion: 'DP-2026.1' },
+          { type: 'terms', termsVersion: 'TC-2026.1' },
+        ],
+      });
+    expect(submitted.status).toBe(201);
+    const applicationId = submitted.body.id as string;
+    seededApplications.push(applicationId);
+    const where = { tenantId: PHASE1_TENANT, applicationId };
+    for (let i = 0; i < 200; i++) {
+      if ((await db.getRepository(Offer).findOneBy(where))?.installment) break;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    const c = await db.getRepository(Case).findOneByOrFail(where);
+    const res = await get(`/v1/cases/${c.id}`, token);
+    expect(res.status).toBe(200);
+    expect(res.body.application.purpose).toBe('Home renovation');
   });
 
   it('Case without an application returns no application', async () => {

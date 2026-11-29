@@ -480,15 +480,6 @@
         "operationId": "CustomersController_prefill_v1",
         "parameters": [
           {
-            "name": "X-Customer-Ref",
-            "in": "header",
-            "description": "The borrower's customer reference: 1-64 letters, digits, - or _",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "cif",
             "required": true,
             "in": "path",
@@ -496,6 +487,15 @@
             "schema": {
               "pattern": "^[A-Za-z0-9_-]{1,64}$",
               "example": "SYN-F1-PRIME",
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Customer-Ref",
+            "in": "header",
+            "description": "Required with a channel token: the borrower's customer reference, 1-64 letters, digits, - or _",
+            "required": false,
+            "schema": {
               "type": "string"
             }
           }
@@ -512,13 +512,13 @@
             }
           },
           "400": {
-            "description": "Malformed CIF, or X-Customer-Ref missing or malformed"
+            "description": "Malformed CIF\n\nChannel token without a well-formed X-Customer-Ref"
           },
           "401": {
-            "description": "Missing, invalid or expired token"
+            "description": "Missing, invalid, expired or signed-out token"
           },
           "403": {
-            "description": "The token is a staff token"
+            "description": "The signed-in user holds no role this route allows"
           },
           "404": {
             "description": "Core does not know this CIF"
@@ -529,11 +529,103 @@
         },
         "security": [
           {
+            "bearer": []
+          },
+          {
             "channel": []
           }
         ],
         "tags": [
           "customers"
+        ]
+      }
+    },
+    "/v1/synthetic-customers": {
+      "get": {
+        "operationId": "AssistedIntakeController_syntheticCustomers_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SyntheticCustomerDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or signed-out token"
+          },
+          "403": {
+            "description": "The signed-in user holds no role this route allows"
+          },
+          "404": {
+            "description": "Core banking is not simulated, or this is production"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "applications"
+        ]
+      }
+    },
+    "/v1/assisted-applications": {
+      "post": {
+        "operationId": "AssistedIntakeController_submit_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistedApplicationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The submitted application",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body (each field listed in errors)"
+          },
+          "401": {
+            "description": "Missing, invalid, expired or signed-out token"
+          },
+          "403": {
+            "description": "The signed-in user holds no role this route allows"
+          },
+          "422": {
+            "description": "Missing consents, unknown product, unknown CIF, or amount, tenor or income outside the rules"
+          },
+          "503": {
+            "description": "Core banking is unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "applications"
         ]
       }
     },
@@ -2102,6 +2194,13 @@
             "type": "string",
             "example": "SYN-F1-PRIME",
             "description": "The borrower's core CIF, for an existing customer: 1-64 letters, digits, - or _. Omit for new to bank"
+          },
+          "purpose": {
+            "type": "string",
+            "example": "Home renovation",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Free-text loan purpose, trimmed"
           }
         },
         "required": [
@@ -2273,6 +2372,11 @@
             ],
             "example": "mobile"
           },
+          "purpose": {
+            "type": "string",
+            "nullable": true,
+            "example": "Home renovation"
+          },
           "submittedAt": {
             "type": "string",
             "format": "date-time"
@@ -2294,6 +2398,7 @@
           "applicant",
           "disbursementAccountRef",
           "channel",
+          "purpose",
           "submittedAt",
           "consents"
         ]
@@ -2368,6 +2473,90 @@
           "birthDate",
           "kycStatus",
           "depositAccounts"
+        ]
+      },
+      "SyntheticCustomerDto": {
+        "type": "object",
+        "properties": {
+          "cif": {
+            "type": "string",
+            "example": "SYN-F1-PRIME"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Synthetic Prime Borrower"
+          },
+          "label": {
+            "type": "string",
+            "example": "Prime borrower: auto-approve"
+          }
+        },
+        "required": [
+          "cif",
+          "fullName",
+          "label"
+        ]
+      },
+      "AssistedApplicationDto": {
+        "type": "object",
+        "properties": {
+          "productCode": {
+            "type": "string",
+            "example": "PL",
+            "description": "Product code: 1-32 capital letters, digits, _ or -"
+          },
+          "amount": {
+            "type": "string",
+            "example": "150000.00",
+            "description": "Requested amount, a decimal string"
+          },
+          "tenorMonths": {
+            "type": "integer",
+            "example": 24,
+            "minimum": 1
+          },
+          "declaredMonthlyIncome": {
+            "type": "string",
+            "example": "85000.00",
+            "description": "Declared monthly income, a decimal string"
+          },
+          "applicant": {
+            "$ref": "#/components/schemas/ApplicantDto"
+          },
+          "disbursementAccountRef": {
+            "type": "string",
+            "example": "SYN-ACCT-0001",
+            "description": "Account to disburse to: 1-34 letters, digits or -"
+          },
+          "consents": {
+            "description": "One each for credit_check, data_processing and terms",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsentDto"
+            }
+          },
+          "purpose": {
+            "type": "string",
+            "example": "Home renovation",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Free-text loan purpose, trimmed"
+          },
+          "cif": {
+            "type": "string",
+            "example": "SYN-F1-PRIME",
+            "description": "The customer's core CIF: 1-64 letters, digits, - or _"
+          }
+        },
+        "required": [
+          "productCode",
+          "amount",
+          "tenorMonths",
+          "declaredMonthlyIncome",
+          "applicant",
+          "disbursementAccountRef",
+          "consents",
+          "cif"
         ]
       },
       "CaseDto": {
@@ -2556,6 +2745,11 @@
             "example": "SYN-F1-PRIME",
             "description": "Core CIF; null for new to bank"
           },
+          "purpose": {
+            "type": "string",
+            "nullable": true,
+            "example": "Home renovation"
+          },
           "consents": {
             "type": "array",
             "items": {
@@ -2567,6 +2761,7 @@
           "customerRef",
           "declaredMonthlyIncome",
           "coreCustomerId",
+          "purpose",
           "consents"
         ]
       },

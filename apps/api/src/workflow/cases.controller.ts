@@ -180,6 +180,9 @@ export class CaseApplicationDto {
   })
   coreCustomerId!: string | null;
 
+  @ApiProperty({ type: String, nullable: true, example: 'Home renovation' })
+  purpose!: string | null;
+
   @ApiProperty({ type: [CaseConsentDto] })
   consents!: CaseConsentDto[];
 }
@@ -562,6 +565,7 @@ const toApplication = (a: ApplicationRecord): CaseApplicationDto => ({
   customerRef: a.customerRef,
   declaredMonthlyIncome: formatMoney(a.declaredMonthlyIncome),
   coreCustomerId: a.coreCustomerId,
+  purpose: a.purpose,
   consents: a.consents.map(({ type, termsVersion, recordedAt }) => ({
     type,
     termsVersion,

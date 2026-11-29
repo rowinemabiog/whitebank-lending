@@ -225,6 +225,7 @@ function Facts({ c }: { c: Case }) {
         <b className="text-text-strong">{c.productName}</b> · {peso(c.amount)} over {c.tenorMonths}{' '}
         months
       </span>
+      {c.application?.purpose && <span>Purpose: {c.application.purpose}</span>}
       <span>{CHANNELS[c.channel]}</span>
       <span>Submitted {when(c.submittedAt)}</span>
       {c.application && (

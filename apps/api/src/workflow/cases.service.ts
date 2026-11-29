@@ -209,7 +209,7 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
       await tx.insert(CaseActivity, {
         tenantId,
         caseId,
-        actor: 'System',
+        actor: p.assistedByName ?? 'System',
         action: submittedAction(p.channel),
         occurredAt,
         stageBefore: null,
