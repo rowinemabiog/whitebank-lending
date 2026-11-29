@@ -145,7 +145,7 @@ When the offer is accepted but no documents exist, signing SHALL generate them f
 
 ### Requirement: Documents card on the case page (LND-DOC-006)
 
-The staff `case` page SHALL show a Documents card listing each document's name, a status (`Generated` before an envelope is open, `Sent for signature` once it is; `Signed`, or `Acknowledged` for the disclosure statement, after), its provider mode label, the first 12 characters of its SHA-256 marked verified or `Hash mismatch`, and, once signed, the signing time and envelope id. A case without documents SHALL show `No documents yet.`
+The staff `case` page SHALL show a Documents card listing each generated document's name, a status (`Generated` before an envelope is open, `Sent for signature` once it is; `Signed`, or `Acknowledged` for the disclosure statement, after), its provider mode label, the first 12 characters of its SHA-256 marked verified or `Hash mismatch`, and, once signed, the signing time and envelope id. Uploaded statements SHALL appear as `Received`. With neither, it SHALL show `No documents yet.`
 
 #### Scenario: Case page shows the signed documents labelled simulated
 

@@ -84,7 +84,7 @@ An event whose application has no case in the event's tenant, or whose case is n
 
 ### Requirement: Every transition is recorded in the case activity (LND-WF-011)
 
-The system SHALL add one activity entry when a case is created and one for each stage change. Each entry SHALL hold the actor (`System` for a transition a domain event drives, the staff user's display name for a staff action), an action naming the transition without the applicant's personal data, the time, the stage before (none on creation) and the stage after. Case detail SHALL return the case with its activity, oldest first.
+The system SHALL add one activity entry when a case is created and one for each stage change, document request, borrower upload and statement analysis. Each entry SHALL hold the actor (`System` for an event or an analysis, the staff user's display name for a staff action, the applicant's display name for a borrower action), an action without the applicant's personal data, the time, the stage before (none on creation) and the stage after. Case detail SHALL return the activity oldest first.
 
 #### Scenario: Each transition logs a System activity with stage before and after
 
