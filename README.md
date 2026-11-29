@@ -2,6 +2,8 @@
 
 Loan origination, decisioning and collections platform. Product requirements: [docs/prd/whitebank-lending-prd.md](docs/prd/whitebank-lending-prd.md). Staff-app prototype: open [docs/prototype/whitebank-lending-prototype.html](docs/prototype/whitebank-lending-prototype.html) in a browser. How we work: [AGENTS.md](AGENTS.md).
 
+Demo environment on Render: [docs/deployment.md](docs/deployment.md).
+
 ## Run locally
 
 Requires Node 24 (`.nvmrc`) and Docker.

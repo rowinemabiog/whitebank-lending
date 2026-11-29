@@ -1,0 +1,68 @@
+# Challenge demo environment on Render. See docs/deployment.md.
+# Synthetic data only: NODE_ENV stays development so simulated sign-in and the demo seed work (ADR-0006, ADR-0008).
+services:
+  - type: web
+    name: whitebank-lending-api
+    runtime: node
+    plan: starter
+    region: singapore
+    branch: main
+    autoDeployTrigger: commit
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @whitebank-lending/api build
+    preDeployCommand: cd apps/api && pnpm exec typeorm -d dist/db/data-source.js migration:run && node dist/db/seed.js
+    startCommand: pnpm --filter @whitebank-lending/api start
+    healthCheckPath: /v1/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: whitebank-lending-db
+          property: connectionString
+      - key: NODE_ENV
+        value: development
+      - key: IDENTITY_MODE
+        value: simulated
+      - key: CORE_BANKING_MODE
+        value: simulated
+      - key: CREDIT_BUREAU_MODE
+        value: simulated
+      - key: KYC_MODE
+        value: simulated
+      - key: AML_MODE
+        value: simulated
+      - key: FRAUD_MODE
+        value: simulated
+      - key: ESIGNATURE_MODE
+        value: simulated
+      - key: INCOME_VERIFICATION_MODE
+        value: simulated
+      - key: STATEMENT_ANALYSIS_MODE
+        value: simulated
+      # Every staff page calls the api from the one staff server, so all testers share one client IP.
+      - key: THROTTLE_LIMIT
+        value: '1000'
+
+  - type: web
+    name: whitebank-lending-staff
+    runtime: node
+    plan: starter
+    region: singapore
+    branch: main
+    autoDeployTrigger: commit
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @whitebank-lending/staff build
+    # The staff app calls the api from the server only, so it uses the private network.
+    startCommand: API_URL=http://$API_HOSTPORT pnpm --filter @whitebank-lending/staff start
+    healthCheckPath: /sign-in
+    envVars:
+      - key: API_HOSTPORT
+        fromService:
+          type: web
+          name: whitebank-lending-api
+          property: hostport
+
+databases:
+  - name: whitebank-lending-db
+    plan: free
+    region: singapore
+    postgresMajorVersion: '17'
+    databaseName: whitebank_lending
+    user: whitebank

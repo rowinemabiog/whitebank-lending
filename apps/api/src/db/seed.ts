@@ -209,28 +209,48 @@ async function seedDecidedCases(db: DataSource) {
         await new Promise((r) => setTimeout(r, 50));
       }
     };
+    const stageOf = async (applicationId: string) => {
+      const [row] = (await db.query(
+        `SELECT "stage" FROM "cases" WHERE "tenant_id" = $1 AND "application_id" = $2`,
+        [PHASE1_TENANT, applicationId],
+      )) as { stage: CaseStage }[];
+      return row?.stage;
+    };
     const waitForStage = (label: string, applicationId: string, stages: CaseStage[]) =>
       waitFor(label, stages.join(' or '), async () => {
-        const [row] = (await db.query(
-          `SELECT "stage" FROM "cases" WHERE "tenant_id" = $1 AND "application_id" = $2`,
-          [PHASE1_TENANT, applicationId],
-        )) as { stage: CaseStage }[];
-        return !!row && stages.includes(row.stage);
+        const stage = await stageOf(applicationId);
+        return !!stage && stages.includes(stage);
       });
 
+    // Testers move seeded cases on (a deployed demo seeds on every deploy), so a persona from an
+    // earlier run only has to have left `submitted`; only this run's personas must reach their stages.
     const ids = new Map<string, string>();
+    const created = new Set<string>();
     for (const [label, customerRef, , input] of DECIDED_PERSONAS) {
       const persona = input();
       const [existing] = (await db.query(
         `SELECT "id" FROM "applications" WHERE "tenant_id" = $1 AND "customer_ref" = $2 AND "full_name" = $3 LIMIT 1`,
         [PHASE1_TENANT, customerRef, persona.fullName],
       )) as { id: string }[];
-      ids.set(label, existing?.id ?? (await intake.submit(PHASE1_TENANT, customerRef, persona)).id);
+      if (existing) ids.set(label, existing.id);
+      else {
+        ids.set(label, (await intake.submit(PHASE1_TENANT, customerRef, persona)).id);
+        created.add(label);
+      }
     }
-    for (const [label, , stages] of DECIDED_PERSONAS)
-      await waitForStage(label, ids.get(label)!, stages);
+    for (const [label, , stages] of DECIDED_PERSONAS) {
+      const id = ids.get(label)!;
+      if (created.has(label)) await waitForStage(label, id, stages);
+      else
+        await waitFor(label, 'a stage after submitted', async () => {
+          const stage = await stageOf(id);
+          return !!stage && stage !== 'submitted';
+        });
+    }
 
     const elevenId = ids.get(F1_SIGNED)!;
+    const elevenStage = await stageOf(elevenId);
+    if (elevenStage !== 'offer' && elevenStage !== 'documentation') return;
     const offers = app.get(OffersService);
     const offerOf = () => offers.get(PHASE1_TENANT, 'SYN-F1-PRIME', elevenId);
     await waitFor(F1_SIGNED, 'an offer', async () => !!(await offerOf()));
