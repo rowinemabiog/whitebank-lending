@@ -108,8 +108,8 @@ export const NAV: NavGroup[] = [
 ];
 
 const LANDING: Record<Role, string> = {
-  branch: 'queues',
-  officer: 'queues',
+  branch: 'apps',
+  officer: 'apps',
   approver: 'approvals',
   ops: 'booking',
   opssup: 'booking',
