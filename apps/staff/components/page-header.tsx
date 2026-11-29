@@ -6,11 +6,13 @@ export function PageHeader({
   group,
   title,
   description,
+  action,
 }: {
   icon: string;
   group?: ReactNode;
   title: string;
   description?: ReactNode;
+  action?: ReactNode;
 }) {
   return (
     <div className="mb-[22px] flex items-start gap-4">
@@ -26,6 +28,7 @@ export function PageHeader({
         <h1 className="text-[32px] leading-[1.15] font-extrabold tracking-[-.02em]">{title}</h1>
         {description && <p className="mt-1.5 text-[14.5px]">{description}</p>}
       </div>
+      {action && <div className="ml-auto flex-none self-center">{action}</div>}
     </div>
   );
 }

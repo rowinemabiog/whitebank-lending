@@ -144,6 +144,18 @@ export class SubmitApplicationDto {
   @IsOptional()
   @Matches(CIF)
   cif?: string;
+
+  @ApiPropertyOptional({
+    example: 'Home renovation',
+    minLength: 1,
+    maxLength: 200,
+    description: 'Free-text loan purpose, trimmed',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Length(1, 200)
+  purpose?: string;
 }
 
 export class ApplicantViewDto {
@@ -235,6 +247,9 @@ export class ApplicationDto {
   @ApiProperty({ enum: CHANNELS, example: 'mobile' })
   channel!: (typeof CHANNELS)[number];
 
+  @ApiProperty({ type: String, nullable: true, example: 'Home renovation' })
+  purpose!: string | null;
+
   @ApiProperty({ format: 'date-time' })
   submittedAt!: string;
 
@@ -242,7 +257,7 @@ export class ApplicationDto {
   consents!: ConsentRecordDto[];
 }
 
-const toDto = (a: ApplicationRecord): ApplicationDto => ({
+export const toDto = (a: ApplicationRecord): ApplicationDto => ({
   id: a.id,
   productCode: a.productCode,
   productVersion: a.productVersion,
@@ -260,6 +275,7 @@ const toDto = (a: ApplicationRecord): ApplicationDto => ({
   },
   disbursementAccountRef: a.disbursementAccountRef,
   channel: a.channel,
+  purpose: a.purpose,
   submittedAt: a.submittedAt.toISOString(),
   consents: a.consents.map((c) => ({ ...c, recordedAt: c.recordedAt.toISOString() })),
 });
@@ -297,6 +313,7 @@ export class ApplicationsController {
       channel: body.channel,
       consents: body.consents.map(({ type, termsVersion }) => ({ type, termsVersion })),
       cif: body.cif,
+      purpose: body.purpose,
     });
     res.location(`/v1/applications/${application.id}`);
     return toDto(application);

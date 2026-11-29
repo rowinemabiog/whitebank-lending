@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Decimal } from '../../common/money';
+import { resolveMode } from '../provider-mode';
 import { PERSONAS } from '../simulated/personas';
 import {
   CoreBankingClient,
@@ -24,6 +25,15 @@ const round2 = (d: Decimal) => d.toDecimalPlaces(2);
 // Rounded down, so the last line takes a small positive remainder and no balance goes negative.
 const regularAddOnPrincipal = (principal: Decimal, n: number) =>
   principal.div(n).toDecimalPlaces(2, Decimal.ROUND_DOWN);
+
+export const syntheticCoreCustomers = () =>
+  Object.entries(PERSONAS).flatMap(([cif, p]) =>
+    p.core ? [{ cif, fullName: p.core.fullName, label: p.label }] : [],
+  );
+
+// Production first: resolveMode throws when the mode is unset there.
+export const simulatedCoreEnabled = () =>
+  process.env.NODE_ENV !== 'production' && resolveMode('CORE_BANKING_MODE') === 'simulated';
 
 export class SimulatedCoreBanking extends CoreBankingClient {
   async getCustomer(cif: string): Promise<CoreCustomer | null> {

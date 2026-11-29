@@ -23,6 +23,7 @@ export interface DomainEvents {
     readonly displayName: string;
     readonly birthDate: string; // YYYY-MM-DD
     readonly channel: 'mobile' | 'web' | 'branch' | 'email_file';
+    readonly assistedByName?: string;
   };
   ScreeningMatchFound: {
     readonly applicationId: string;

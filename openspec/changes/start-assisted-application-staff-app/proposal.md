@@ -34,7 +34,7 @@ Issue #66: the challenge tester must run F1, F2 and the bureau-outage failure ca
   - `intake`: a new `AssistedIntakeController`, `IntakeService.submit` accepting channel `branch` with the assisting staff user and a purpose, and pre-fill opened to staff.
   - `integration-hub`: personas only (`simulated/personas.ts`).
   - `workflow`: the creation activity's actor, and `purpose` on case detail.
-  - `common`: `ApplicationSubmitted` gains an optional `assistedBy` (staff display name).
+  - `common`: `ApplicationSubmitted` gains an optional `assistedByName` (staff display name).
 - **Database:** one migration adding `purpose`, `assisted_by_user_id` and `assisted_by_name` to `applications`.
 - **API contract:** two new routes, `purpose` on the submission and application DTOs and on case detail, and pre-fill opened to staff.
 - **Staff app:** a new `app/(shell)/new-app` page with a server action, a button on All applications, and a Purpose row on the case screen.

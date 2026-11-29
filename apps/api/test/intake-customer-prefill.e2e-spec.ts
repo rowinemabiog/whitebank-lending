@@ -10,6 +10,7 @@ import { configureApp } from '../src/configure-app';
 import { Application } from '../src/intake/application.entity';
 import { hashToken } from '../src/platform/auth';
 import { ChannelClient } from '../src/platform/channel-client.entity';
+import { StaffUser } from '../src/platform/staff-identity.entity';
 import { LoanProduct, LoanProductRate } from '../src/products/loan-product.entity';
 
 const SECRET = 'synthetic-channel-secret-32chars';
@@ -86,6 +87,22 @@ describe('intake-customer-prefill', () => {
       .set('Authorization', `Bearer ${token}`)
       .set('X-Customer-Ref', CUSTOMER);
 
+  const staffPrefill = async (roles: string[], cif: string) => {
+    const username = `u-${randomUUID()}`;
+    await db.getRepository(StaffUser).insert({
+      tenantId: tenant,
+      username,
+      displayName: 'Synthetic Staff One',
+      title: 'Synthetic title',
+      unit: 'Synthetic unit',
+      roles,
+    });
+    const session = await http().post('/v1/auth/sessions').send({ username });
+    return http()
+      .get(`/v1/customers/${cif}/prefill`)
+      .auth(session.body.token as string, { type: 'bearer' });
+  };
+
   const submit = (body: unknown) =>
     http()
       .post('/v1/applications')
@@ -130,6 +147,7 @@ describe('intake-customer-prefill', () => {
     await db.getRepository(Application).delete(tenants);
     await db.getRepository(LoanProduct).delete(tenants);
     await db.getRepository(ChannelClient).delete(tenants);
+    await db.getRepository(StaffUser).delete(tenants);
     await app.close();
   });
 
@@ -220,5 +238,31 @@ describe('intake-customer-prefill', () => {
     expect(res.status).toBe(201);
     const otherToken = await channelToken(otherTenant);
     expectProblem(await read(res.body.id, otherToken), 404);
+  });
+
+  it("Officer reads the thin-file customer's pre-fill", async () => {
+    const res = await staffPrefill(['officer'], 'SYN-F2-THIN');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      providerMode: 'simulated',
+      cif: 'SYN-F2-THIN',
+      fullName: 'Synthetic Thin-File Borrower',
+      birthDate: '1999-03-08',
+      kycStatus: 'verified',
+      depositAccounts: [{ accountRef: 'SYN-ACCT-F2-0001', type: 'savings' }],
+    });
+  });
+
+  it('Approver cannot read a pre-fill', async () => {
+    expectProblem(await staffPrefill(['approver'], 'SYN-F1-PRIME'), 403);
+  });
+
+  it('Compliance reads a pre-fill', async () => {
+    const res = await staffPrefill(['compliance'], 'SYN-F1-PRIME');
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      providerMode: 'simulated',
+      fullName: 'Synthetic Prime Borrower',
+    });
   });
 });

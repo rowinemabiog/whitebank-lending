@@ -40,7 +40,7 @@
    Why: a separate route keeps the channel contract untouched (grill Q5). Rejected: dual-mode `POST /v1/applications`.
 
 5. **Pre-fill opens to staff**: `@StaffOrChannel('branch', 'officer')` on `prefill`. If the class-level `@Channel()` still wins in the guard, move `@Channel()` to the method instead; the route's channel behavior must not change. `compliance` also reads it, as on every role-gated GET (ADR-0006 R4, `platform/auth.ts:188`); other staff roles get 403 from the roles guard.
-6. **`IntakeService.submit` input** gains `channel: 'mobile' | 'web' | 'branch'`, `purpose?: string` and `assistedBy?: { userId: string; displayName: string }`. They are stored as `purpose`, `assisted_by_user_id` and `assisted_by_name`. `ApplicationRecord` returns `purpose`. The event payload gains `assistedBy?: string` (the display name), an addition-only change that the proposal names (ADR-0005 R5).
+6. **`IntakeService.submit` input** gains `channel: 'mobile' | 'web' | 'branch'`, `purpose?: string` and `assistedBy?: { userId: string; displayName: string }`. They are stored as `purpose`, `assisted_by_user_id` and `assisted_by_name`. `ApplicationRecord` returns `purpose`. The event payload gains `assistedByName?: string`, an addition-only change that the proposal names (ADR-0005 R5).
 7. **Migration `AddAssistedIntake`** on `applications`:
    - `purpose text NULL`, with `CHK_applications_purpose`: `purpose IS NULL OR char_length(purpose) BETWEEN 1 AND 200`
    - `assisted_by_user_id uuid NULL` and `assisted_by_name text NULL`, with `CHK_applications_assisted_by`: `(assisted_by_user_id IS NULL) = (assisted_by_name IS NULL) AND (assisted_by_user_id IS NULL OR channel = 'branch')`
@@ -48,7 +48,7 @@
    There is no foreign key, as with `recommended_by_user_id`. Existing rows stay valid.
 
 8. **Purpose DTO** on `SubmitApplicationDto`: `@IsOptional()`, a trim `@Transform`, `@IsString()`, `@Length(1, 200)`. Blank after trimming → 400. `ApplicationDto.purpose: string | null`. Case detail's application DTO gains `purpose` from `IntakeService.get` (grill Q12–Q13).
-9. **Creation actor**: `CasesService.open` writes `actor: p.assistedBy ?? 'System'` (grill Q6). The action stays `submittedAction(channel)`.
+9. **Creation actor**: `CasesService.open` writes `actor: p.assistedByName ?? 'System'` (grill Q6). The action stays `submittedAction(channel)`.
 10. **`new-app` page** (`apps/staff/app/(shell)/new-app/page.tsx` + `loading.tsx`, grill Q9 and Q14). The static route wins over `[route]`.
     - The server component calls `requireRoute('new-app')`, then `GET /v1/synthetic-customers`. On 404 it shows an empty-state card: "No synthetic customers in this environment." For each customer it fetches `GET /v1/customers/{cif}/prefill` (three calls, in parallel), plus `GET /v1/products`. The pre-fill really comes from core, and picking a customer needs no round trip.
     - A client component, `components/assisted-application-form.tsx`, renders the prototype layout without the Documents card, Save draft, Employer, Monthly obligations and the repayment estimate:

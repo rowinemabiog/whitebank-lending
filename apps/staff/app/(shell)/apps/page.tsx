@@ -4,7 +4,8 @@ import { StagePill } from '@/components/stage-pill';
 import { Tabs } from '@/components/tabs';
 import { authed } from '@/lib/api';
 import { CHANNELS, peso, when } from '@/lib/format';
-import { requireRoute } from '@/lib/session';
+import { findRoute } from '@/lib/nav';
+import { getMe, requireRoute } from '@/lib/session';
 
 type Status = 'open' | 'closed' | 'all';
 
@@ -16,6 +17,7 @@ const TABS: [Status, string][] = [
 
 export default async function AllApplications({ searchParams }: PageProps<'/apps'>) {
   const item = await requireRoute('apps');
+  const { roles } = await getMe();
   const requested = (await searchParams).status;
   const status = TABS.find(([s]) => s === requested)?.[0] ?? 'open';
   const { data, response } = await (
@@ -32,6 +34,16 @@ export default async function AllApplications({ searchParams }: PageProps<'/apps
         group={item.group}
         title={item.label}
         description="Applications from the WhiteBank apps, branches and email or file intake. All channels use the same decision pipeline."
+        action={
+          findRoute('new-app')!.roles.some((r) => roles.includes(r)) && (
+            <Link
+              href="/new-app"
+              className="inline-block rounded-sm border border-ink-800 bg-ink-800 px-3 py-1.5 text-[13px] font-bold text-white hover:bg-ink-900"
+            >
+              New assisted application
+            </Link>
+          )
+        }
       />
       <Tabs
         tabs={TABS.map(([s, label]) => [`/apps?status=${s}`, label])}

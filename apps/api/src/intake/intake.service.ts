@@ -24,10 +24,13 @@ export interface SubmitApplicationInput {
   fullName: string;
   birthDate: string; // YYYY-MM-DD
   disbursementAccountRef: string;
-  channel: 'mobile' | 'web';
+  channel: 'mobile' | 'web' | 'branch';
   consents: { type: ConsentType; termsVersion: string }[];
   /** An existing customer's core CIF (LND-INT-002). */
   cif?: string;
+  purpose?: string;
+  /** The staff user who submitted on the customer's behalf (LND-INT-005). */
+  assistedBy?: { userId: string; displayName: string };
 }
 
 export interface ApplicationRecord {
@@ -47,6 +50,7 @@ export interface ApplicationRecord {
   coreKycStatus: KycStatus | null;
   coreProviderMode: ProviderMode | null;
   fieldsFromCore: CoreField[];
+  purpose: string | null;
   submittedAt: Date;
   consents: {
     type: ConsentType;
@@ -128,6 +132,9 @@ export class IntakeService {
         birthDate: input.birthDate,
         disbursementAccountRef: input.disbursementAccountRef,
         channel: input.channel,
+        purpose: input.purpose ?? null,
+        assistedByUserId: input.assistedBy?.userId ?? null,
+        assistedByName: input.assistedBy?.displayName ?? null,
         ...coreLink,
       });
       const applicationId = identifiers[0].id as string;
@@ -156,6 +163,7 @@ export class IntakeService {
       displayName: input.fullName,
       birthDate: input.birthDate,
       channel: input.channel,
+      assistedByName: input.assistedBy?.displayName,
     });
     return (await this.get(tenantId, id))!;
   }

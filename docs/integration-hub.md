@@ -35,6 +35,8 @@ integration-hub/
 
 Core banking (`core-banking/`) predates this recipe and has no guard or conformance suite yet. Its persona block `core` is plain data, not a `Behaviour<R>`: `getCustomer(cif)` treats the persona key as the CIF and returns the block labelled `simulated`. An unknown CIF returns `null`, not a neutral answer. `SYN-OUTAGE` raises `CoreUnavailable`, as the reserved product `SIM-OUTAGE` does for quotes. `createLoanAccount` and `disburse` are idempotent by the caller's key with no stored state: each reference is derived from the key (`SIM-LN-…`, `SIM-DSB-…`), so the same key always returns the same account or disbursement (`LND-BKG-004`). The reserved settlement account `SYN-ACCT-OUTAGE` makes `createLoanAccount` raise `CoreUnavailable`.
 
+Every persona with a `core` block is listed by `syntheticCoreCustomers()` (CIF, name and `label`), which feeds the staff synthetic-customer picker (`GET /v1/synthetic-customers`). Its `label` is the scenario shown to staff, so keep it short and user-facing. `simulatedCoreEnabled()` gates that list: it is off in production and whenever core banking is not `simulated`.
+
 ## Provider mode
 
 Mode is deployment configuration per category (`simulated`, `sandbox`, `live`), never tenant configuration (ADR-0002 R2). Outside production it defaults to `simulated`; production must set it; `live` never starts outside production (`LND-IH-008`). Per-tenant provider selection and credentials (`LND-IH-002`) are not built yet.
