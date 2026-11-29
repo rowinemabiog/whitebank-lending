@@ -31,14 +31,13 @@
 3. **No event, and the decision record is untouched.** Why: nothing listens for a staff decline yet (notifications are out of scope). The decision record is the pipeline's immutable output, and the staff decline is a case outcome recorded on the recommendation and in the history.
 4. **Borrower reason fallback in self-service.** For a declined case, `reasons = borrowerReasons(codes.length ? codes : [POLICY_REQUIREMENTS_NOT_MET])`. `decisioning/index.ts` exports `POLICY_REQUIREMENTS_NOT_MET`. Why: grill (generic fallback). It shows no score, rule or staff rationale. It needs no schema change and leaves the auto-decline paths alone, because they always carry codes.
 5. **History text `Declined by approver`.** Why: grill. It follows the prototype's wording without the reason, because the officer's override reason code is internal.
-6. **Migration.** Run `migration:run`, then `migration:generate src/db/migrations/AllowDeclineApprovalAction`. It drops and re-adds `CHK_case_recommendations_approval_action` with `'decline'`. Why: a merged migration is never edited.
+6. **Migration.** `AllowDeclineApprovalAction` is written by hand: it drops and re-adds `CHK_case_recommendations_approval_action` with `'decline'`, and its `down` restores the old check. `migration:generate` reports no changes, because TypeORM does not compare check expressions. Why: a merged migration is never edited.
 7. **Staff screen.**
-   - A new client component, `components/decline-dialog.tsx` (`DeclineDialog({ caseId, action })`), receives the page's `decide` server action as a prop.
-   - It renders a `Decline` button that opens a native `<dialog>` (`aria-labelledby`) titled `Decline this application?`, with the prototype's text. Its form holds a hidden `id`, a Cancel button (`dialog.close()`) and a submit `Decline` button with `name="action" value="decline"`, styled red.
-   - The row shows `DeclineDialog` in place of Approve when the recommendation is `decline`.
+   - A new client component, `components/decline-dialog.tsx` (`DeclineDialog({ caseId })`), sits inside the row's existing form in place of Approve when the recommendation is `decline`.
+   - It renders a `Decline` button that opens a native `<dialog>` (`aria-labelledby`) titled `Decline this application?`, with the prototype's text. Inside are Cancel (`dialog.close()`) and a red submit `Decline` button with `name="action" value="decline"`, which submits the row's form.
    - The server action accepts `decline`, redirects to `?done=declined` and shows `Declined.`.
    - The 422 error text becomes `This action does not match the recommendation.`
-   - Why: grill (confirm dialog). The design follows `RequestDocumentsDialog`. A server action passed as a prop keeps a single `decide`.
+   - Why: grill (confirm dialog). The design follows `RequestDocumentsDialog`. Submitting the enclosing form avoids nested forms and keeps a single `decide`.
 8. **Tests.**
    - The API e2e tests go in `workflow-credit-approval.e2e-spec.ts`, which already has the `inApproval(t, rec)` and `decide` helpers. `decide` gains an action parameter where needed.
    - The status Scenario goes in `self-service-application-status.e2e-spec.ts`. It follows the "A case waiting for an approver" setup and adds an approver.

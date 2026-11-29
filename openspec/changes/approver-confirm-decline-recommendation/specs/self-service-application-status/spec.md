@@ -2,7 +2,7 @@
 
 ### Requirement: A decline is explained with borrower-safe reasons (LND-DEC-007)
 
-A declined application's status SHALL be stage `declined`, message `We're sorry, we can't approve your application at this time.`, no next action, and SHALL list each borrower reason code of its decision with its borrower text. When the decision has no borrower reason codes, as for a referred application an approver declined, it SHALL list `POLICY_REQUIREMENTS_NOT_MET`. `POLICY_REQUIREMENTS_NOT_MET` SHALL read `Your application does not meet our current lending requirements.`, and each score reason SHALL read as its borrower text.
+A declined application's status SHALL be stage `declined`, message `We're sorry, we can't approve your application at this time.`, no next action, and SHALL list each borrower reason code of its decision with its borrower text. With no such codes (an approver's decline), it SHALL list `POLICY_REQUIREMENTS_NOT_MET`. `POLICY_REQUIREMENTS_NOT_MET` SHALL read `Your application does not meet our current lending requirements.`, and each score reason SHALL read as its borrower text.
 
 #### Scenario: F6 decline shows a respectful message and reason
 

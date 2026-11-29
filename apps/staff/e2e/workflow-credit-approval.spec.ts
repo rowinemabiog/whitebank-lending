@@ -11,8 +11,9 @@ async function openApprovals(page: Page, user: string) {
 
 const row = (page: Page, name: string) => page.getByRole('row').filter({ hasText: name });
 
-async function openCase(page: Page, name: string) {
+async function openCase(page: Page, name: string, tab?: 'Closed') {
   await page.getByRole('link', { name: 'All applications' }).click();
+  if (tab) await page.getByRole('link', { name: tab }).click();
   await page.getByRole('link', { name }).click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 }
@@ -63,6 +64,37 @@ test('Approver returns a case from the approvals screen', async ({ page, request
   await expect(row(page, name)).toHaveCount(0);
   await openCase(page, name);
   await expect(currentStage(page)).toHaveText('Review');
+});
+
+test('Approver declines a decline recommendation from the approvals screen', async ({
+  page,
+  request,
+}) => {
+  const name = await recommendedApplicant(request, 'SYN-F2-THIN', 'decline');
+  await openApprovals(page, 'Rina Aquino');
+  const r = row(page, name);
+  await expect(r).toContainText('Decline');
+  await expect(r.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+  const dialog = page.getByRole('dialog', { name: 'Decline this application?' });
+
+  await r.getByRole('button', { name: 'Decline' }).click();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row(page, name)).toHaveCount(1);
+
+  await r.getByRole('button', { name: 'Decline' }).click();
+  await expect(dialog).toContainText(
+    'The borrower sees a plain-language decline with reason codes and no internal scores.',
+  );
+  await dialog.getByRole('button', { name: 'Decline' }).click();
+
+  await expect(page.getByRole('status')).toHaveText('Declined.');
+  await expect(row(page, name)).toHaveCount(0);
+  await openCase(page, name, 'Closed');
+  await expect(currentStage(page)).toHaveText('Declined');
+  await expect(
+    page.getByRole('region', { name: 'Activity history' }).getByRole('listitem').first(),
+  ).toContainText('Rina Aquino · Declined by approver');
 });
 
 test('Compliance sees the approvals list without buttons', async ({ page, request }) => {

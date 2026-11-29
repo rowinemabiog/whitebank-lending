@@ -251,6 +251,59 @@ describe('self-service-application-status', () => {
     expect(res.body).toEqual({ applicationId, ...IN_REVIEW });
   });
 
+  it('A staff decline shows the generic reason and no rationale', async () => {
+    const { tenantId, token } = await tenant();
+    const borrower = { token, customerRef: 'SYN-F2-THIN' };
+    const applicationId = await submit(borrower, {
+      ...applicationBody('200000.00', 36),
+      declaredMonthlyIncome: '56000.00',
+      applicant: { fullName: 'Synthetic Referred Applicant', birthDate: '1999-01-01' },
+    });
+    const c = await waitFor(async () => {
+      const found = await caseStage(tenantId, applicationId);
+      return found?.stage === 'review' ? found : null;
+    });
+    const staffToken = async (roles: string[]) => {
+      const username = `u-${randomUUID()}`;
+      await db.getRepository(StaffUser).insert({
+        tenantId,
+        username,
+        displayName: 'Synthetic Staff One',
+        title: 'Synthetic title',
+        unit: 'Synthetic unit',
+        roles,
+      });
+      return (await http().post('/v1/auth/sessions').send({ username })).body.token as string;
+    };
+    const recommended = await http()
+      .post(`/v1/cases/${c.id}/recommendation`)
+      .auth(await staffToken(['officer']), { type: 'bearer' })
+      .send({ decision: 'decline', reasonCode: 'HIGHER_RISK', rationale: 'Obligations too high' });
+    expect(recommended.status).toBe(201);
+    const declined = await http()
+      .post(`/v1/cases/${c.id}/approval`)
+      .auth(await staffToken(['approver']), { type: 'bearer' })
+      .send({ action: 'decline' });
+    expect(declined.status).toBe(201);
+
+    const res = await getStatus(borrower, applicationId);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      applicationId,
+      stage: 'declined',
+      message: "We're sorry, we can't approve your application at this time.",
+      nextAction: null,
+      reasons: [
+        {
+          code: 'POLICY_REQUIREMENTS_NOT_MET',
+          text: 'Your application does not meet our current lending requirements.',
+        },
+      ],
+    });
+    expect(JSON.stringify(res.body)).not.toMatch(/Obligations too high|HIGHER_RISK/);
+  });
+
   it('An open document request asks the borrower to upload statements', async () => {
     const { tenantId, token } = await tenant();
     const borrower = { token, customerRef: 'SYN-F2-THIN' };

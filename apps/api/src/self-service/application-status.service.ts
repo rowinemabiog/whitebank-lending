@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { borrowerReasons, DecisionsService } from '../decisioning';
+import { borrowerReasons, DecisionsService, POLICY_REQUIREMENTS_NOT_MET } from '../decisioning';
 import { IntakeService } from '../intake';
 import { CasesService, type CaseStage } from '../workflow';
 
@@ -92,13 +92,15 @@ export class ApplicationStatusService {
     if (!application || application.customerRef !== customerRef) return null;
     const caseStage =
       (await this.cases.stageOf(tenantId, applicationId)) ?? STAGE_UNTIL_CASE_CREATED;
-    const reasons =
+    const codes =
       caseStage === 'declined'
-        ? borrowerReasons(
-            (await this.decisions.findByApplication(tenantId, applicationId))
-              ?.borrowerReasonCodes ?? [],
-          )
-        : [];
+        ? ((await this.decisions.findByApplication(tenantId, applicationId))?.borrowerReasonCodes ??
+          [])
+        : null;
+    // A referred decision has no borrower codes; an approver's decline shows the generic one.
+    const reasons = codes
+      ? borrowerReasons(codes.length ? codes : [POLICY_REQUIREMENTS_NOT_MET])
+      : [];
     const view =
       caseStage === 'review' && (await this.cases.openRequest(tenantId, applicationId))
         ? DOCUMENTS_REQUESTED

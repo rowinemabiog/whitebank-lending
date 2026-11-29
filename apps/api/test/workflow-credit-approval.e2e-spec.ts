@@ -4,6 +4,7 @@ import { money } from '../src/common/money';
 import { StaffUser } from '../src/platform/staff-identity.entity';
 import { Agreement } from '../src/documents/agreement.entity';
 import { Offer } from '../src/self-service/offer.entity';
+import { DecisionRecord } from '../src/decisioning/decision.entity';
 import { Case, CaseActivity, type CaseStage } from '../src/workflow/case.entity';
 import { OFFICER_NAME, pdf, statementWorld, type Tenant } from './fixtures/statement-world';
 
@@ -15,6 +16,11 @@ const COUNTER = {
   tenorMonths: 36,
   reasonCode: 'VERIFIED_INCOME',
   rationale: 'Statements confirm salary',
+};
+const DECLINE = {
+  decision: 'decline',
+  reasonCode: 'HIGHER_RISK',
+  rationale: 'Obligations too high',
 };
 const ACCEPT = { acknowledged: true, disclosureVersion: 'TIL-PH-2026.1', channel: 'web' };
 
@@ -203,14 +209,87 @@ describe('workflow-credit-approval', () => {
 
   it('Approving a decline recommendation is refused', async () => {
     const t = await tenant();
-    const { c } = await inApproval(t, {
-      decision: 'decline',
-      reasonCode: 'HIGHER_RISK',
-      rationale: 'Obligations too high',
-    });
+    const { c } = await inApproval(t, DECLINE);
     const token = await approverOf(t.tenantId);
 
     expectProblem(await decide(c.id, token), 422);
+    expect(await stageOf(c)).toBe('approval');
+  });
+
+  const declinedEntries = (c: Case) =>
+    w.db
+      .getRepository(CaseActivity)
+      .countBy({ caseId: c.id, tenantId: c.tenantId, action: 'Declined by approver' });
+
+  it('Approver declines a decline recommendation', async () => {
+    const t = await tenant();
+    const { c } = await inApproval(t, DECLINE);
+    const decisionBefore = await w.db
+      .getRepository(DecisionRecord)
+      .findOneByOrFail({ tenantId: c.tenantId, applicationId: c.applicationId });
+    const token = await approverOf(t.tenantId, null);
+
+    const res = await decide(c.id, token, 'decline');
+
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      action: 'decline',
+      stage: 'declined',
+      decidedBy: APPROVER_NAME,
+    });
+    expect(await stageOf(c)).toBe('declined');
+    const { body } = await detail(c.id, token);
+    expect(body.activity.at(-1)).toMatchObject({
+      actor: APPROVER_NAME,
+      action: 'Declined by approver',
+      stageBefore: 'approval',
+      stageAfter: 'declined',
+    });
+    expect(
+      await w.db
+        .getRepository(DecisionRecord)
+        .findOneByOrFail({ tenantId: c.tenantId, applicationId: c.applicationId }),
+    ).toEqual(decisionBefore);
+    expect(approvedFor(c)).toHaveLength(0);
+  });
+
+  it('Declining a counter-offer recommendation is refused', async () => {
+    const t = await tenant();
+    const { c } = await inApproval(t);
+    const token = await approverOf(t.tenantId);
+
+    expectProblem(await decide(c.id, token, 'decline'), 422);
+    expect(await stageOf(c)).toBe('approval');
+    expect(await declinedEntries(c)).toBe(0);
+  });
+
+  it('A second decline changes nothing', async () => {
+    const t = await tenant();
+    const { c } = await inApproval(t, DECLINE);
+    const token = await approverOf(t.tenantId);
+    expect((await decide(c.id, token, 'decline')).status).toBe(201);
+
+    expectProblem(await decide(c.id, token, 'decline'), 409);
+    expect(await stageOf(c)).toBe('declined');
+    expect(await declinedEntries(c)).toBe(1);
+  });
+
+  it("Another tenant's case returns 404 on decline", async () => {
+    const b = await tenant();
+    const { c: theirs } = await inApproval(b, DECLINE);
+    const token = await approverOf((await tenant()).tenantId);
+
+    expectProblem(await decide(theirs.id, token, 'decline'), 404);
+    expect(await stageOf(theirs)).toBe('approval');
+  });
+
+  it('The recommending user cannot decline', async () => {
+    const t = await tenant();
+    const { c } = await referred(t);
+    const token = await approverOf(t.tenantId, ABC, ['officer', 'approver']);
+    expect((await recommend(c.id, token, DECLINE)).status).toBe(201);
+
+    expectProblem(await decide(c.id, token, 'decline'), 403);
     expect(await stageOf(c)).toBe('approval');
   });
 

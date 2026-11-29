@@ -2,7 +2,7 @@
 
 ### Requirement: Approver confirms a decline recommendation (LND-WF-005)
 
-`POST /v1/cases/{id}/approval` with action `decline` SHALL confirm the latest recommendation when its decision is `decline`. It SHALL record the action, user and time on the recommendation, move the case from `approval` to `declined`, add one activity entry with the approver's display name as actor, action `Declined by approver`, stage before `approval` and stage after `declined`, answer 201 with action `decline`, stage `declined`, the user's display name and the time, publish nothing and leave the decision record unchanged. No approval authority SHALL be needed to decline. A `decline` on a case whose latest recommendation is `approve` or `counter`, and an `approve` on a case whose latest recommendation is `decline`, SHALL get a 422 problem that changes nothing.
+`POST /v1/cases/{id}/approval` with action `decline` SHALL record the action, user and time on the latest recommendation, move the case from `approval` to `declined`, add one activity entry with the approver's display name as actor, action `Declined by approver`, stage before `approval` and stage after `declined`, and answer 201 with action `decline`, stage `declined`, the user and the time. It SHALL need no approval authority, publish nothing and leave the decision record unchanged.
 
 #### Scenario: Approver declines a decline recommendation
 
@@ -11,18 +11,6 @@
 - **THEN** the response is 201 with action `decline`, stage `declined` and `Synthetic Approver One`
 - **AND** the case's stage is `declined`, and its last activity has actor `Synthetic Approver One`, action `Declined by approver`, stage before `approval` and stage after `declined`
 - **AND** the case's decision record is unchanged
-
-#### Scenario: Approving a decline recommendation is refused
-
-- **GIVEN** tenant A's `SYN-F2-THIN` case is in stage `approval` with a `decline` recommendation, and a staff user of tenant A with role `approver`, approval limit 1000000.00 and grades A, B and C is signed in
-- **WHEN** the user approves that case
-- **THEN** the response is a 422 problem, and the case is still in stage `approval`
-
-#### Scenario: Declining a counter-offer recommendation is refused
-
-- **GIVEN** tenant A's `SYN-F2-THIN` case is in stage `approval` with a `counter` recommendation of 120000.00 over 36 months, and a staff user of tenant A with role `approver` is signed in
-- **WHEN** the user declines that case
-- **THEN** the response is a 422 problem, the case is still in stage `approval`, and its activity has no `Declined by approver` entry
 
 #### Scenario: A second decline changes nothing
 
@@ -35,6 +23,22 @@
 - **GIVEN** tenant B has a `SYN-F2-THIN` case in stage `approval` with a `decline` recommendation, and a staff user of tenant A with role `approver` is signed in
 - **WHEN** the user declines tenant B's case
 - **THEN** the response is a 404 problem, and tenant B's case is still in stage `approval`
+
+### Requirement: The approval action matches the recommendation (LND-WF-005)
+
+A `decline` on a case whose latest recommendation is `approve` or `counter`, and an `approve` on a case whose latest recommendation is `decline`, SHALL get a 422 problem that changes nothing.
+
+#### Scenario: Approving a decline recommendation is refused
+
+- **GIVEN** tenant A's `SYN-F2-THIN` case is in stage `approval` with a `decline` recommendation, and a staff user of tenant A with role `approver`, approval limit 1000000.00 and grades A, B and C is signed in
+- **WHEN** the user approves that case
+- **THEN** the response is a 422 problem, and the case is still in stage `approval`
+
+#### Scenario: Declining a counter-offer recommendation is refused
+
+- **GIVEN** tenant A's `SYN-F2-THIN` case is in stage `approval` with a `counter` recommendation of 120000.00 over 36 months, and a staff user of tenant A with role `approver` is signed in
+- **WHEN** the user declines that case
+- **THEN** the response is a 422 problem, the case is still in stage `approval`, and its activity has no `Declined by approver` entry
 
 ## RENAMED Requirements
 
@@ -61,7 +65,7 @@ A user who made the case's latest recommendation SHALL get a 403 problem for `ap
 
 ### Requirement: Approve, return and decline on the approvals screen (LND-WF-004)
 
-For an approver, each row SHALL have a Return button, an Approve button unless the recommendation is `decline`, and a Decline button when the recommendation is `decline`. Decline SHALL open a dialog `Decline this application?` saying `The borrower sees a plain-language decline with reason codes and no internal scores.`, with Cancel, which closes it and changes nothing, and Decline, which declines the case. A success SHALL show `Approved. Offer sent to the borrower.`, `Returned to the officer.` or `Declined.` and drop the row. A refusal SHALL show its reason in an alert and keep the row.
+For an approver, each row SHALL have a Return button, plus Decline for a `decline` recommendation or Approve otherwise. Decline SHALL first ask `Decline this application?`; Cancel changes nothing. A success SHALL show `Approved. Offer sent to the borrower.`, `Returned to the officer.` or `Declined.` and drop the row. A refusal SHALL show its reason in an alert and keep the row.
 
 #### Scenario: Approver approves a counter-offer from the approvals screen
 
