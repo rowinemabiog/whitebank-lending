@@ -48,8 +48,8 @@ test('Visitor with a revoked session is sent to sign-in', async ({ page, request
 
 test('Each role lands on its landing page', async ({ page }) => {
   for (const [name, landing] of [
-    ['Grace Lim', '/queues'],
-    ['Paolo Tan', '/queues'],
+    ['Grace Lim', '/apps'],
+    ['Paolo Tan', '/apps'],
     ['Rina Aquino', '/approvals'],
     ['Marco Bautista', '/booking'],
     ['Ella Reyes', '/booking'],
@@ -99,7 +99,7 @@ test('Compliance sees every group', async ({ page }) => {
 test("A route outside the role's navigation goes to the landing page", async ({ page }) => {
   await signIn(page, 'Grace Lim');
   await page.goto('/audit');
-  await expect(page).toHaveURL('/queues');
+  await expect(page).toHaveURL('/apps');
 });
 
 test('An unknown route shows not found', async ({ page }) => {
@@ -107,9 +107,9 @@ test('An unknown route shows not found', async ({ page }) => {
   for (const address of ['/no-such-screen', '/queues/no-such-record']) {
     await page.goto(address);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Not found');
-    await expect(page.getByRole('link', { name: 'Go to Work queues' })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'Go to All applications' })).toHaveAttribute(
       'href',
-      '/queues',
+      '/apps',
     );
   }
 });
