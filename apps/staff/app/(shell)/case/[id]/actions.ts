@@ -51,3 +51,22 @@ export async function recommend(_: RecommendState, formData: FormData): Promise<
   if (!message) throw new Error(`POST recommendation failed with ${response.status}`);
   return { error: message, values };
 }
+
+export async function requestDocuments(_: string | null, formData: FormData): Promise<string> {
+  const id = String(formData.get('id') ?? '');
+  const { response, error } = await (
+    await authed()
+  ).POST('/v1/cases/{id}/document-requests', {
+    params: { path: { id } },
+    body: { documentType: 'bank_statements' },
+  });
+  if (response.ok) {
+    revalidatePath(`/case/${id}`);
+    redirect(`/case/${encodeURIComponent(id)}`);
+  }
+  if (response.status === 404 || response.status === 409)
+    return String(
+      (error as { detail?: unknown } | undefined)?.detail ?? 'Could not send the request.',
+    );
+  throw new Error(`POST document-requests failed with ${response.status}`);
+}

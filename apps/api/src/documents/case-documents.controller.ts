@@ -12,6 +12,13 @@ import { CasesService } from '../workflow';
 import { DOCUMENT_KINDS, type DocumentKind } from './agreement.entity';
 import { DocumentsService, type DocumentStatus } from './documents.service';
 import { PROVIDER_MODES, SignatureCertificateDto, toCertificateDto } from './signature.controller';
+import {
+  StatementAnalysisDto,
+  toAnalysisDto,
+  toUploadDto,
+  UploadedDocumentDto,
+} from './statements.controller';
+import { StatementsService } from './statements.service';
 
 const STATUSES = ['generated', 'sent', 'signed'] as const satisfies readonly DocumentStatus[];
 
@@ -72,6 +79,19 @@ export class CaseDocumentsDto {
     description: 'Null until the borrower signs',
   })
   certificate!: SignatureCertificateDto | null;
+
+  @ApiProperty({
+    type: [UploadedDocumentDto],
+    description: "The borrower's uploads, oldest first, without their content",
+  })
+  uploads!: UploadedDocumentDto[];
+
+  @ApiProperty({
+    type: StatementAnalysisDto,
+    nullable: true,
+    description: 'The latest statement analysis; null before any upload',
+  })
+  statementAnalysis!: StatementAnalysisDto | null;
 }
 
 @ApiTags('cases')
@@ -81,6 +101,7 @@ export class CaseDocumentsController {
   constructor(
     private readonly cases: CasesService,
     private readonly documents: DocumentsService,
+    private readonly statements: StatementsService,
   ) {}
 
   @Get(':id/documents')
@@ -93,10 +114,15 @@ export class CaseDocumentsController {
   ): Promise<CaseDocumentsDto> {
     const c = await this.cases.get(staff.tenantId, id);
     if (!c) throw new NotFoundException('Case not found');
-    const { documents, certificate } = await this.documents.listForApplication(
-      staff.tenantId,
-      c.applicationId,
-    );
-    return { documents, certificate: certificate && toCertificateDto(certificate) };
+    const [{ documents, certificate }, { uploads, analysis }] = await Promise.all([
+      this.documents.listForApplication(staff.tenantId, c.applicationId),
+      this.statements.forApplication(staff.tenantId, c.applicationId),
+    ]);
+    return {
+      documents,
+      certificate: certificate && toCertificateDto(certificate),
+      uploads: uploads.map(toUploadDto),
+      statementAnalysis: analysis && toAnalysisDto(analysis),
+    };
   }
 }

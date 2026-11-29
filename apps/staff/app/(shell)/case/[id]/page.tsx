@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { Card } from '@/components/card';
 import { PageHeader } from '@/components/page-header';
 import { RecommendDialog } from '@/components/recommend-dialog';
+import { RequestDocumentsDialog } from '@/components/request-documents-dialog';
 import { StagePill } from '@/components/stage-pill';
 import { authed } from '@/lib/api';
 import type { components } from '@/lib/api-types';
@@ -15,6 +16,7 @@ type Case = Schemas['CaseDetailDto'];
 type Decision = Schemas['CaseDecisionDto'];
 type Documents = Schemas['CaseDocumentsDto'];
 type Doc = Schemas['CaseDocumentDto'];
+type Analysis = Schemas['StatementAnalysisDto'];
 
 const STAGES = [
   'Submitted',
@@ -144,6 +146,7 @@ export default async function CaseView({ params }: PageProps<'/case/[id]'>) {
           </Card>
           {d && d.ruleResults.length > 0 && <Rules d={d} productCode={c.productCode} />}
           {d && <Checks d={d} />}
+          {docs.data.statementAnalysis && <StatementCard a={docs.data.statementAnalysis} />}
         </div>
         <div className="grid min-w-0 gap-3.5">
           <NextAction c={c} officer={roles.includes('officer')} />
@@ -171,17 +174,24 @@ function NextAction({ c, officer }: { c: Case; officer: boolean }) {
   const r = c.recommendation;
   return (
     <Card title="Next action">
-      {c.stage === 'review' && officer ? (
+      {c.documentRequest ? (
+        <p className="rounded-md border border-blue-100 bg-blue-050 px-3 py-2.5 text-[13px] text-blue-700">
+          <b>Waiting for the borrower.</b> Requested: Bank statements, 3 months.
+        </p>
+      ) : c.stage === 'review' && officer ? (
         <>
           <p className="mb-2.5 text-[13px] text-muted">
             Review the evidence, then request more information or send a recommendation to an
             approver.
           </p>
-          <RecommendDialog
-            caseId={c.id}
-            requested={{ amount: c.amount, tenorMonths: c.tenorMonths }}
-            ai={c.decision?.recommendedTerms ?? null}
-          />
+          <div className="flex flex-wrap gap-2">
+            <RequestDocumentsDialog caseId={c.id} />
+            <RecommendDialog
+              caseId={c.id}
+              requested={{ amount: c.amount, tenorMonths: c.tenorMonths }}
+              ai={c.decision?.recommendedTerms ?? null}
+            />
+          </div>
         </>
       ) : c.stage === 'approval' && r ? (
         <div className="rounded-md border border-border bg-slate-050 px-3 py-2.5 text-[13px]">
@@ -466,13 +476,87 @@ function ModeBadge({ mode }: { mode: keyof typeof MODES }) {
   );
 }
 
-function DocumentsCard({ docs: { documents, certificate } }: { docs: Documents }) {
+const sumMoney = (amounts: string[]) => {
+  const centavos = (a: string) => {
+    const [whole, cents = ''] = a.split('.');
+    return BigInt(whole + cents.padEnd(2, '0'));
+  };
+  const c = amounts.reduce((t, a) => t + centavos(a), BigInt(0));
+  return `${c / BigInt(100)}.${String(c % BigInt(100)).padStart(2, '0')}`;
+};
+
+function StatementCard({ a }: { a: Analysis }) {
+  const rows: [string, string][] =
+    a.outcome === 'analysed'
+      ? [
+          [
+            'Salary credits',
+            `${peso(a.averageMonthlySalaryCredit!)} monthly, ${a.monthsWithSalaryCredit} of ${a.monthsCovered} months`,
+          ],
+          [
+            'Recurring obligations',
+            `${peso(sumMoney(a.recurringObligations!.map((o) => o.monthlyAmount)))} monthly`,
+          ],
+          ['Average daily balance', peso(a.averageDailyBalance!)],
+          ['Returned items', String(a.returnedItems)],
+        ]
+      : [];
+  return (
+    <Card title="Bank statement analysis">
+      {a.providerMode && a.providerMode !== 'live' && (
+        <div className="mb-2">
+          <ModeBadge mode={a.providerMode} />
+        </div>
+      )}
+      {a.outcome === 'analysed' ? (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px]">
+          {rows.map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="text-muted">{k}</dt>
+              <dd className="text-text-strong">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="text-[13px] text-muted">
+          {a.outcome === 'unavailable'
+            ? 'Analysis unavailable'
+            : 'The provider could not analyse these statements.'}
+        </p>
+      )}
+    </Card>
+  );
+}
+
+function DocumentsCard({ docs: { documents, certificate, uploads } }: { docs: Documents }) {
   return (
     <Card title="Documents">
-      {documents.length === 0 ? (
+      {documents.length === 0 && uploads.length === 0 ? (
         <p className="text-muted">No documents yet.</p>
       ) : (
         <>
+          <ul>
+            {uploads.map((u) => (
+              <li
+                key={u.id}
+                className="flex items-center gap-2.5 border-t border-border-s py-2 text-[13px] first:border-0"
+              >
+                <span
+                  aria-hidden="true"
+                  className="grid h-8 w-7 flex-none place-items-center rounded-[5px] bg-lav font-mono text-[9px] font-bold text-ink-700"
+                >
+                  {u.contentType === 'application/pdf' ? 'PDF' : 'IMG'}
+                </span>
+                <div className="min-w-0 flex-1">
+                  Bank statement
+                  <small className="block font-mono text-[11.5px] break-all text-subtle">
+                    {u.name}
+                  </small>
+                </div>
+                <span className={`${PILL} bg-blue-050 text-blue-700`}>Received</span>
+              </li>
+            ))}
+          </ul>
           <ul>
             {documents.map((d) => {
               const [label, tone] =

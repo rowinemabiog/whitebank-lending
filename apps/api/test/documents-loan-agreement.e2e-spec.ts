@@ -504,7 +504,12 @@ describe('documents-loan-agreement', () => {
   it('A case without documents returns an empty list', async () => {
     const { id } = await seededCase('Synthetic Applicant Three');
 
-    expect(await list(await signIn('officer'), id)).toEqual({ documents: [], certificate: null });
+    expect(await list(await signIn('officer'), id)).toEqual({
+      documents: [],
+      certificate: null,
+      uploads: [],
+      statementAnalysis: null,
+    });
   });
 
   it('A role without access gets 403 on case documents', async () => {

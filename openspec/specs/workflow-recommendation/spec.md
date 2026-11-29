@@ -84,7 +84,7 @@ Moving a case to `approval` SHALL add one activity entry with the officer's disp
 
 ### Requirement: Only officers recommend, only on their tenant's cases in review (LND-WF-001)
 
-Only role `officer` SHALL call `POST /v1/cases/{id}/recommendation`. Any other role SHALL get a 403 problem, and a request without a valid staff token a 401 problem. An unknown case or another tenant's case SHALL get a 404 problem and change nothing. A case not in stage `review` SHALL get a 409 problem. Two concurrent recommendations on one case SHALL move it once.
+Only role `officer` SHALL call `POST /v1/cases/{id}/recommendation`. Any other role SHALL get a 403 problem, and a request without a valid staff token a 401 problem. An unknown case or another tenant's case SHALL get a 404 problem and change nothing. A case not in stage `review`, or with an open document request, SHALL get a 409 problem. Two concurrent recommendations on one case SHALL move it once.
 
 #### Scenario: Approver and ops users get 403
 
@@ -110,6 +110,12 @@ Only role `officer` SHALL call `POST /v1/cases/{id}/recommendation`. Any other r
 - **WHEN** the user sends two matching recommendations on it at the same time
 - **THEN** one response is 201 and the other a 409 problem, and the case has one recommendation and one `approval` activity entry
 
+#### Scenario: A case waiting for documents returns 409 on recommend
+
+- **GIVEN** a staff user of tenant A with role `officer` is signed in, and the user requested bank statements on tenant A's referred case
+- **WHEN** the user recommends `counter`, amount 120000.00 over 36 months, reason code `VERIFIED_INCOME` and a rationale, on that case
+- **THEN** the response is a 409 problem, and the case is still in stage `review` with no recommendation
+
 ### Requirement: Approval is an open stage that decisions do not move (LND-WF-001)
 
 `approval` SHALL be a case stage that the open case list includes and the closed list leaves out. A domain event SHALL NOT move a case out of `approval`.
@@ -133,7 +139,7 @@ Only role `officer` SHALL call `POST /v1/cases/{id}/recommendation`. Any other r
 
 ### Requirement: Recommend a decision on the case screen (LND-WF-006)
 
-On a case in `review`, an officer's "Next action" card on the staff `case` screen SHALL have a "Recommend decision" button that opens a "Recommend a decision" dialog: the AI recommendation (`AI recommendation: approve ₱<amount> over <tenor> months`, or no AI terms), the decision, amount, tenor, reason code and rationale, and "Send to approver". A refusal SHALL show its reason in the dialog, keep the values and leave the case in `review`.
+On a case in `review` with no open document request, an officer's "Next action" card on the staff `case` screen SHALL have a "Recommend decision" button that opens a "Recommend a decision" dialog: the AI recommendation (`AI recommendation: approve ₱<amount> over <tenor> months`, or no AI terms), the decision, amount, tenor, reason code and rationale, and "Send to approver". A refusal SHALL show its reason in the dialog, keep the values and leave the case in `review`.
 
 #### Scenario: Officer sends a counter-offer from the case screen
 
@@ -149,7 +155,7 @@ On a case in `review`, an officer's "Next action" card on the staff `case` scree
 
 ### Requirement: Only officers can recommend from the case screen (LND-WF-006)
 
-Only an officer on a case in `review` SHALL see the "Recommend decision" button. On a case in `approval`, the Next action card SHALL show the latest recommendation read-only. Otherwise it SHALL say `No action for your role at this stage.`
+Only an officer on a case in `review` with no open document request SHALL see the "Recommend decision" button. On a case in `approval`, the Next action card SHALL show the latest recommendation read-only. While a document request is open, it SHALL show the waiting message of the document request. Otherwise it SHALL say `No action for your role at this stage.`
 
 #### Scenario: An approver sees no recommend form
 

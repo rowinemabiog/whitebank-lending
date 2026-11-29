@@ -13,7 +13,7 @@ export const BORROWER_STAGES = [
 ] as const;
 export type BorrowerStage = (typeof BORROWER_STAGES)[number];
 
-export const NEXT_ACTIONS = ['review_offer', 'sign_agreement'] as const;
+export const NEXT_ACTIONS = ['review_offer', 'sign_agreement', 'upload_bank_statements'] as const;
 export type NextActionCode = (typeof NEXT_ACTIONS)[number];
 
 export interface ApplicationStatus {
@@ -30,6 +30,14 @@ const IN_REVIEW: StageView = {
   stage: 'in_review',
   message: 'Your application is being reviewed.',
   nextAction: null,
+};
+const DOCUMENTS_REQUESTED: StageView = {
+  stage: 'in_review',
+  message: 'We need a few more documents to review your application.',
+  nextAction: {
+    code: 'upload_bank_statements',
+    label: 'Upload your last 3 months of bank statements',
+  },
 };
 const PREPARING: StageView = {
   stage: 'preparing_loan',
@@ -91,6 +99,10 @@ export class ApplicationStatusService {
               ?.borrowerReasonCodes ?? [],
           )
         : [];
-    return { applicationId, ...STAGES[caseStage], reasons };
+    const view =
+      caseStage === 'review' && (await this.cases.openRequest(tenantId, applicationId))
+        ? DOCUMENTS_REQUESTED
+        : STAGES[caseStage];
+    return { applicationId, ...view, reasons };
   }
 }

@@ -8,7 +8,7 @@ The borrower's application status in the WhiteBank apps: a plain-language stage,
 
 ### Requirement: Status while reviewed or offered (LND-SS-001)
 
-`GET /v1/applications/{id}/status` SHALL return to the borrower the application id, stage, message, next action (code and label, or none) and reasons (empty unless declined). With no case, or a case in `submitted`, `review` or `approval`, it SHALL be stage `in_review`, message `Your application is being reviewed.`, no next action. With a case in `offer`, it SHALL be stage `offer_ready`, message `Your loan offer is ready.`, next action `review_offer` labelled `Review your offer`.
+`GET /v1/applications/{id}/status` SHALL return the application id, stage, message, next action (code and label, or none) and reasons (empty unless declined). With no case, or a case in `submitted`, `review` or `approval`, it SHALL be stage `in_review`, message `Your application is being reviewed.`, no next action, unless a document request is open. In `offer`, it SHALL be stage `offer_ready`, message `Your loan offer is ready.`, next action `review_offer` labelled `Review your offer`.
 
 #### Scenario: A submitted application shows being reviewed
 
@@ -73,3 +73,13 @@ The status SHALL hold no score, grade, probability of default, rule name, trigge
 - **GIVEN** a channel client of the tenant with customer reference `SYN-F1-PRIME`
 - **WHEN** it asks for the status of an application id that does not exist
 - **THEN** the response is a 404 problem
+
+### Requirement: Status while documents are requested (LND-WF-007)
+
+While the case has an open document request, the status SHALL be stage `in_review`, message `We need a few more documents to review your application.`, next action `upload_bank_statements` labelled `Upload your last 3 months of bank statements`, and no reasons.
+
+#### Scenario: An open document request asks the borrower to upload statements
+
+- **GIVEN** the tenant's `PL` product version 1 and rule set version 1, every provider runs in simulated mode, and an officer requested bank statements on borrower `SYN-F2-THIN`'s referred application
+- **WHEN** the borrower asks for the application's status
+- **THEN** the response is 200 with stage `in_review`, message `We need a few more documents to review your application.`, next action `upload_bank_statements` labelled `Upload your last 3 months of bank statements`, and no reasons
