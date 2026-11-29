@@ -25,3 +25,19 @@ const whenFormat = new Intl.DateTimeFormat('en-PH', {
   minute: '2-digit',
 });
 export const when = (iso: string) => whenFormat.format(new Date(iso));
+
+const amountFormat = new Intl.NumberFormat('en-PH', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+export const amount = (value: string) => amountFormat.format(value as `${number}`);
+export const pesoCentavos = (value: string) => `₱${amount(value)}`;
+
+const dayFormat = new Intl.DateTimeFormat('en-PH', {
+  timeZone: 'UTC',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+/** A `YYYY-MM-DD` date, as written, with no time-zone shift. */
+export const day = (date: string) => dayFormat.format(new Date(`${date}T00:00:00Z`));

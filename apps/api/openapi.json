@@ -1543,9 +1543,9 @@
         ]
       }
     },
-    "/v1/bookings/{applicationId}/approval": {
-      "post": {
-        "operationId": "BookingsController_approve_v1",
+    "/v1/bookings/{applicationId}": {
+      "get": {
+        "operationId": "BookingsController_read_v1",
         "parameters": [
           {
             "name": "applicationId",
@@ -1558,21 +1558,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Already booked; nothing was booked again",
+            "description": "The booking with its schedule",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookingDto"
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "Booked in core and disbursed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BookingDto"
+                  "$ref": "#/components/schemas/BookingDetailDto"
                 }
               }
             }
@@ -1581,19 +1571,10 @@
             "description": "Missing, invalid, expired or signed-out token"
           },
           "403": {
-            "description": "Not a loan operations supervisor, or the maker\n\nThe signed-in user holds no role this route allows"
+            "description": "Not a case or booking role\n\nThe signed-in user holds no role this route allows"
           },
           "404": {
-            "description": "The tenant has no application with this id"
-          },
-          "409": {
-            "description": "No booking was submitted for this application"
-          },
-          "422": {
-            "description": "Checklist not passed; errors lists the items"
-          },
-          "503": {
-            "description": "Core banking is unavailable; nothing was stored"
+            "description": "The tenant has no booking for this application"
           }
         },
         "security": [
@@ -1607,9 +1588,7 @@
         "tags": [
           "bookings"
         ]
-      }
-    },
-    "/v1/bookings/{applicationId}": {
+      },
       "post": {
         "operationId": "BookingsController_submit_v1",
         "parameters": [
@@ -1672,6 +1651,72 @@
           }
         },
         "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "bookings"
+        ]
+      }
+    },
+    "/v1/bookings/{applicationId}/approval": {
+      "post": {
+        "operationId": "BookingsController_approve_v1",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Already booked; nothing was booked again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Booked in core and disbursed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or signed-out token"
+          },
+          "403": {
+            "description": "Not a loan operations supervisor, or the maker\n\nThe signed-in user holds no role this route allows"
+          },
+          "404": {
+            "description": "The tenant has no application with this id"
+          },
+          "409": {
+            "description": "No booking was submitted for this application"
+          },
+          "422": {
+            "description": "Checklist not passed; errors lists the items"
+          },
+          "503": {
+            "description": "Core banking is unavailable; nothing was stored"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
           {
             "bearer": []
           }
@@ -4263,6 +4308,40 @@
           "tenorMonths"
         ]
       },
+      "ScheduleLineDto": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "example": 1
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-01-04",
+            "description": "A business day in core"
+          },
+          "principal": {
+            "type": "string",
+            "example": "6250.00"
+          },
+          "interest": {
+            "type": "string",
+            "example": "1800.00"
+          },
+          "total": {
+            "type": "string",
+            "example": "8050.00"
+          }
+        },
+        "required": [
+          "number",
+          "dueDate",
+          "principal",
+          "interest",
+          "total"
+        ]
+      },
       "PendingBookingDto": {
         "type": "object",
         "properties": {
@@ -4317,6 +4396,13 @@
             "type": "string",
             "nullable": true
           },
+          "schedule": {
+            "description": "The repayment schedule core returned at booking, a read-only snapshot (ADR-0003 R1); empty until booked",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleLineDto"
+            }
+          },
           "displayName": {
             "type": "string",
             "example": "Synthetic Applicant Eleven"
@@ -4337,6 +4423,7 @@
           "disbursementReference",
           "providerMode",
           "bookedAt",
+          "schedule",
           "displayName",
           "amount"
         ]
@@ -4415,6 +4502,13 @@
             "format": "date-time",
             "type": "string",
             "nullable": true
+          },
+          "schedule": {
+            "description": "The repayment schedule core returned at booking, a read-only snapshot (ADR-0003 R1); empty until booked",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleLineDto"
+            }
           }
         },
         "required": [
@@ -4427,7 +4521,8 @@
           "coreLoanReference",
           "disbursementReference",
           "providerMode",
-          "bookedAt"
+          "bookedAt",
+          "schedule"
         ]
       },
       "ChecklistDto": {
@@ -4464,6 +4559,93 @@
           "ready",
           "items",
           "booking"
+        ]
+      },
+      "BookingDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "applicationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "makerName": {
+            "type": "string",
+            "example": "Marco Bautista"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "example": "bk-6f1c…"
+          },
+          "submittedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "checkerName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Ella Reyes",
+            "description": "Null until booked"
+          },
+          "coreLoanReference": {
+            "type": "string",
+            "nullable": true,
+            "example": "SIM-LN-3F9A0C21B7"
+          },
+          "disbursementReference": {
+            "type": "string",
+            "nullable": true,
+            "example": "SIM-DSB-81D2E64F0A"
+          },
+          "providerMode": {
+            "type": "string",
+            "enum": [
+              "simulated",
+              "sandbox",
+              "live"
+            ],
+            "nullable": true,
+            "description": "The core provider that booked the loan (LND-IH-008)"
+          },
+          "bookedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "schedule": {
+            "description": "The repayment schedule core returned at booking, a read-only snapshot (ADR-0003 R1); empty until booked",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleLineDto"
+            }
+          },
+          "amount": {
+            "type": "string",
+            "example": "150000.00",
+            "description": "The accepted amount, the one disbursed"
+          },
+          "disbursementAccountRef": {
+            "type": "string",
+            "example": "SYN-ACCT-F1-0001"
+          }
+        },
+        "required": [
+          "id",
+          "applicationId",
+          "makerName",
+          "idempotencyKey",
+          "submittedAt",
+          "checkerName",
+          "coreLoanReference",
+          "disbursementReference",
+          "providerMode",
+          "bookedAt",
+          "schedule",
+          "amount",
+          "disbursementAccountRef"
         ]
       },
       "AmlMatchDto": {

@@ -37,7 +37,7 @@ See proposal.md for why. Today:
 5. **Storage: table `repayment_schedule_lines` in the booking module.**
    - Columns: `tenant_id uuid`, `booking_id uuid` (FK → `bookings.id`), `number int`, `due_date date`, and `principal`, `interest`, `total` as `numeric(18,2)` with `numericTransformer`.
    - The primary key is `(tenant_id, booking_id, number)`.
-   - `due_date` is read as text (`to_char` or a string transformer), so non-UTC hosts don't shift it, the same concern as `BusinessDaysService`.
+   - `due_date` is a plain `date` column typed as a `YYYY-MM-DD` string, like `applications.birth_date`. node-postgres turns it into a local-midnight Date and TypeORM turns it back into text with local getters, so it round-trips on any host's time zone. Only the raw query in `BusinessDaysService` needed `to_char`.
    - No balance column, because R1 says lending never stores balances.
 6. **Exactly-once: the lines are inserted in the same transaction as the winning booked `UPDATE`, and only when it affected one row.**
    - The core calls stay before the transaction (see memory: no service reads inside transactions).

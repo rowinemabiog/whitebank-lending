@@ -3,12 +3,13 @@ import { notFound } from 'next/navigation';
 import { Card } from '@/components/card';
 import { PageHeader } from '@/components/page-header';
 import { RecommendDialog } from '@/components/recommend-dialog';
+import { RepaymentSchedule } from '@/components/repayment-schedule';
 import { RequestDocumentsDialog } from '@/components/request-documents-dialog';
 import { SimulatedBorrowerCard } from '@/components/simulated-borrower-card';
 import { StagePill } from '@/components/stage-pill';
 import { authed } from '@/lib/api';
 import type { components } from '@/lib/api-types';
-import { CHANNELS, peso, when } from '@/lib/format';
+import { CHANNELS, peso, pesoCentavos, when } from '@/lib/format';
 import { REASONS } from '@/lib/recommendation';
 import { getMe, requireRoute } from '@/lib/session';
 
@@ -18,6 +19,7 @@ type Decision = Schemas['CaseDecisionDto'];
 type Documents = Schemas['CaseDocumentsDto'];
 type Doc = Schemas['CaseDocumentDto'];
 type Analysis = Schemas['StatementAnalysisDto'];
+type Booked = Schemas['BookingDetailDto'];
 
 const STAGES = [
   'Submitted',
@@ -121,6 +123,15 @@ export default async function CaseView({ params }: PageProps<'/case/[id]'>) {
   if (!c) throw new Error(`GET /v1/cases/{id} failed with ${response.status}`);
   if (!docs.data)
     throw new Error(`GET /v1/cases/{id}/documents failed with ${docs.response.status}`);
+  const booking =
+    c.stage === 'disbursed'
+      ? await api.GET('/v1/bookings/{applicationId}', {
+          params: { path: { applicationId: c.applicationId } },
+        })
+      : undefined;
+  if (booking && !booking.data && booking.response.status !== 404)
+    throw new Error(`GET /v1/bookings/{applicationId} failed with ${booking.response.status}`);
+  const booked = booking?.data;
   const d = c.decision;
 
   return (
@@ -150,7 +161,7 @@ export default async function CaseView({ params }: PageProps<'/case/[id]'>) {
           {docs.data.statementAnalysis && <StatementCard a={docs.data.statementAnalysis} />}
         </div>
         <div className="grid min-w-0 gap-3.5">
-          <NextAction c={c} officer={roles.includes('officer')} />
+          <NextAction c={c} officer={roles.includes('officer')} booked={booked} />
           {c.simulatedBorrowerAction &&
             roles.some((r) => r === 'branch' || r === 'officer' || r === 'approver') && (
               <SimulatedBorrowerCard caseId={c.id} action={c.simulatedBorrowerAction} />
@@ -175,7 +186,7 @@ export default async function CaseView({ params }: PageProps<'/case/[id]'>) {
   );
 }
 
-function NextAction({ c, officer }: { c: Case; officer: boolean }) {
+function NextAction({ c, officer, booked }: { c: Case; officer: boolean; booked?: Booked }) {
   const r = c.recommendation;
   return (
     <Card title="Next action">
@@ -211,10 +222,36 @@ function NextAction({ c, officer }: { c: Case; officer: boolean }) {
           )}
           <span className="block whitespace-pre-line text-muted">{r.rationale}</span>
         </div>
+      ) : c.stage === 'disbursed' && booked?.bookedAt ? (
+        <BookedLoan b={booked} />
       ) : (
         <p className="text-[13px] text-muted">No action for your role at this stage.</p>
       )}
     </Card>
+  );
+}
+
+function BookedLoan({ b }: { b: Booked }) {
+  return (
+    <>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px]">
+        <dt className="text-muted">Core loan account</dt>
+        <dd className="font-mono">{b.coreLoanReference}</dd>
+        <dt className="text-muted">Disbursed</dt>
+        <dd>{pesoCentavos(b.amount)}</dd>
+        <dt className="text-muted">Monthly</dt>
+        <dd>{b.schedule[0] && pesoCentavos(b.schedule[0].total)}</dd>
+        <dt className="text-muted">Paid to</dt>
+        <dd className="font-mono">{b.disbursementAccountRef}</dd>
+        <dt className="text-muted">Booked</dt>
+        <dd>{b.bookedAt && when(b.bookedAt)}</dd>
+      </dl>
+      <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-sm bg-blue-050 px-2 py-0.5 text-[11px] font-bold text-blue-700">
+        <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-blue-700" />
+        From core banking at booking · {b.providerMode}
+      </p>
+      <RepaymentSchedule lines={b.schedule} />
+    </>
   );
 }
 

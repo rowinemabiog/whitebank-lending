@@ -54,11 +54,25 @@ export interface LoanAccountRequest {
   annualRate: Decimal;
   /** The deposit account the loan settles to and collects from. */
   settlementAccountRef: string;
+  /** YYYY-MM-DD: the date the loan starts; due dates count from it. */
+  valueDate: string;
+}
+
+/** One instalment of the repayment schedule core generated (LND-BKG-002). */
+export interface ScheduleLine {
+  number: number;
+  /** YYYY-MM-DD, a business day in core's calendar. */
+  dueDate: string;
+  principal: Decimal;
+  interest: Decimal;
+  total: Decimal;
 }
 
 export interface LoanAccount {
   providerMode: ProviderMode;
   loanReference: string;
+  /** Principal lines sum to the requested principal. */
+  schedule: ScheduleLine[];
 }
 
 /** Funds released from a loan account to a deposit account (LND-BKG-003). */

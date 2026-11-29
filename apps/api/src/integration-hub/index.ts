@@ -14,6 +14,7 @@ export {
   type ProviderMode,
   type Quote,
   type QuoteLine,
+  type ScheduleLine,
 } from './core-banking/core-banking';
 export {
   simulatedCoreEnabled,

@@ -171,6 +171,7 @@ describe('integration-hub-core-banking', () => {
     core: CoreBankingClient,
     idempotencyKey: string,
     settlementAccountRef = 'SYN-ACCT-F1-0001',
+    valueDate = '2026-01-31',
   ) =>
     core.createLoanAccount({
       idempotencyKey,
@@ -180,6 +181,7 @@ describe('integration-hub-core-banking', () => {
       tenorMonths: 24,
       annualRate: money('14.40'),
       settlementAccountRef,
+      valueDate,
     });
 
   it('Creating a loan account is idempotent by key', async () => {
@@ -194,6 +196,47 @@ describe('integration-hub-core-banking', () => {
     expect(first.providerMode).toBe('simulated');
     expect(again).toEqual(first);
     expect(other.loanReference).not.toBe(first.loanReference);
+  });
+
+  it("Creating a loan account returns core's schedule", async () => {
+    setEnv('simulated');
+    const core = await boot();
+    const { schedule } = await account(core, 'core-test-schedule');
+    const q = await core.quote('SIM-PL', money('150000.00'), 24, money('14.40'));
+    expect(schedule.map((l) => l.number)).toEqual(Array.from({ length: 24 }, (_, i) => i + 1));
+    expect(
+      schedule.every(
+        (l) =>
+          formatMoney(l.principal) === '6250.00' &&
+          formatMoney(l.interest) === '1800.00' &&
+          formatMoney(l.total) === '8050.00',
+      ),
+    ).toBe(true);
+    expect(formatMoney(schedule.reduce((sum, l) => sum.plus(l.principal), new Decimal(0)))).toBe(
+      '150000.00',
+    );
+    expect(schedule.map((l) => `${l.principal} ${l.interest} ${l.total}`)).toEqual(
+      q.schedule.map((l) => `${l.principal} ${l.interest} ${l.installment}`),
+    );
+    expect(schedule[0].dueDate).toBe('2026-03-02');
+    expect(schedule[23].dueDate).toBe('2028-01-31');
+  });
+
+  it('A due date on a weekend rolls to Monday', async () => {
+    setEnv('simulated');
+    const { schedule } = await account(await boot(), 'core-test-weekend');
+    expect(schedule[0].dueDate).toBe('2026-03-02');
+  });
+
+  it('A due date on a holiday rolls to the next business day', async () => {
+    setEnv('simulated');
+    const { schedule } = await account(
+      await boot(),
+      'core-test-holiday',
+      'SYN-ACCT-F1-0001',
+      '2026-05-12',
+    );
+    expect(schedule[0].dueDate).toBe('2026-06-15');
   });
 
   it('Disbursing is idempotent by key', async () => {

@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { Card } from '@/components/card';
 import { PageHeader } from '@/components/page-header';
+import { RepaymentSchedule } from '@/components/repayment-schedule';
 import { authed } from '@/lib/api';
 import type { components } from '@/lib/api-types';
 import { peso } from '@/lib/format';
@@ -204,13 +205,16 @@ function ChecklistBody({
         ))}
       </ul>
       {c.booking?.bookedAt ? (
-        <p className="mt-3 rounded-md border border-green-700 bg-green-050 px-4 py-3 text-[13px]">
-          <b>Booked in core:</b> <span className="font-mono">{c.booking.coreLoanReference}</span> (
-          {c.booking.providerMode}
-          ). Disbursed to <span className="font-mono">{account}</span>, reference{' '}
-          <span className="font-mono">{c.booking.disbursementReference}</span>. Approved by{' '}
-          {c.booking.checkerName}.
-        </p>
+        <>
+          <p className="mt-3 rounded-md border border-green-700 bg-green-050 px-4 py-3 text-[13px]">
+            <b>Booked in core:</b> <span className="font-mono">{c.booking.coreLoanReference}</span>{' '}
+            ({c.booking.providerMode}
+            ). Disbursed to <span className="font-mono">{account}</span>, reference{' '}
+            <span className="font-mono">{c.booking.disbursementReference}</span>. Approved by{' '}
+            {c.booking.checkerName}.
+          </p>
+          <RepaymentSchedule lines={c.booking.schedule} />
+        </>
       ) : c.booking ? (
         <>
           <p className="mt-3 rounded-md border border-border bg-lav px-4 py-3 text-[13px]">
