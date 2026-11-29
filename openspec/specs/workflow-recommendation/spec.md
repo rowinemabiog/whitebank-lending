@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The loan officer's recommendation on a referred case: approve, counter-offer or decline, with terms checked against the pinned product version's limits and compared with the AI terms in the decision record. A recommendation that differs from the AI terms is an override and needs a reason code (LND-AIS-011). The case moves from Review to Approval with a history entry by the officer, case detail returns the latest recommendation, and the staff `case` screen gives officers a "Recommend a decision" card. The demo seed provides a referred F2 case.
+The loan officer's recommendation on a referred case: approve, counter-offer or decline, with terms checked against the pinned product version's limits and compared with the AI terms in the decision record. A recommendation that differs from the AI terms is an override and needs a reason code (LND-AIS-011). The case moves from Review to Approval with a history entry by the officer, case detail returns the latest recommendation, and the staff `case` screen gives officers a "Recommend decision" button that opens a "Recommend a decision" dialog. The demo seed provides a referred F2 case.
 
 ## Requirements
 
@@ -147,7 +147,7 @@ On a case in `review`, an officer's "Next action" card on the staff `case` scree
 - **WHEN** they open the case, choose "Recommend decision", choose Decline, no reason code, enter a rationale and choose "Send to approver"
 - **THEN** an alert in the dialog says the recommendation differs from the AI recommendation and needs a reason code, Decline and the rationale are still filled in, and Review is still the current stage
 
-### Requirement: Only officers see the recommend card (LND-WF-006)
+### Requirement: Only officers can recommend from the case screen (LND-WF-006)
 
 Only an officer on a case in `review` SHALL see the "Recommend decision" button. On a case in `approval`, the Next action card SHALL show the latest recommendation read-only. Otherwise it SHALL say `No action for your role at this stage.`
 

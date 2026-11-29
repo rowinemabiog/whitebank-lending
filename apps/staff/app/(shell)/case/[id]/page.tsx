@@ -94,6 +94,11 @@ const GRADES: Record<string, string> = {
   E: 'bg-red-700',
 };
 
+// The cold-start-v1 score range, as the prototype's scale draws it.
+const SCALE = { min: 450, max: 820 };
+const onScale = (score: number) =>
+  `${Math.min(100, Math.max(0, ((score - SCALE.min) / (SCALE.max - SCALE.min)) * 100))}%`;
+
 // A ratio, not money (design 12); Intl formats the decimal string exactly.
 const percent = new Intl.NumberFormat('en-PH', { style: 'percent', maximumFractionDigits: 2 });
 
@@ -311,6 +316,13 @@ function Summary({ c }: { c: Case }) {
         >
           {d.grade}
         </span>
+        {d.bands && (
+          <ScoreScale
+            score={d.score}
+            bands={d.bands}
+            ruleSet={`${c.productCode} v${d.ruleSetVersion}`}
+          />
+        )}
         <dl className="ml-auto grid grid-cols-[auto_auto] gap-x-4 gap-y-1 text-[12.5px]">
           <dt className="text-muted">Prob. of default</dt>
           <dd>{d.probabilityOfDefault && percent.format(d.probabilityOfDefault as `${number}`)}</dd>
@@ -346,6 +358,40 @@ function Summary({ c }: { c: Case }) {
         </p>
       )}
     </>
+  );
+}
+
+function ScoreScale({
+  score,
+  bands: { declineBelow, approveFrom },
+  ruleSet,
+}: {
+  score: number;
+  bands: Schemas['CaseBandsDto'];
+  ruleSet: string;
+}) {
+  const [d, a] = [onScale(declineBelow), onScale(approveFrom)];
+  return (
+    <div className="min-w-[140px] flex-1">
+      <div
+        role="img"
+        aria-label={`Score ${score} on the rule set's bands`}
+        className="relative mt-1.5 mb-0.5 h-2.5 rounded-full"
+        style={{
+          background: `linear-gradient(90deg, var(--color-red-100) 0 ${d}, var(--color-gold-100) ${d} ${a}, var(--color-green-100) ${a} 100%)`,
+        }}
+      >
+        <i
+          className="absolute -top-1 h-[18px] w-[3px] rounded-[2px] bg-ink-800"
+          style={{ left: onScale(score) }}
+        />
+      </div>
+      <small className="text-[11.5px] text-muted">
+        Bands from rule set {ruleSet}: decline below {declineBelow}
+        {approveFrom > declineBelow && ` · refer ${declineBelow}–${approveFrom - 1}`} · approve{' '}
+        {approveFrom}+
+      </small>
+    </div>
   );
 }
 

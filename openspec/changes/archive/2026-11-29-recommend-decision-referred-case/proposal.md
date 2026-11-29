@@ -15,20 +15,21 @@ In F2, a thin bureau file refers Joel's ₱200,000 application. At step 02 the l
 - **Case detail** returns the latest `recommendation`. The decision's recommended terms are no longer documented as "null unless approved".
 - **New case stage `approval`**, open, pill "Approval". No domain event moves a case out of it. The borrower's status shows `in_review` while the case waits for an approver.
 - **History actor.** A staff action's entry names the staff user. Event-driven entries keep actor `System`.
-- **Staff `case` screen.** For an officer on a case in `review`, a "Recommend a decision" card shows the AI recommendation, with decision, amount, tenor, reason code and rationale fields and a "Send to approver" button. Errors show as a banner. A case in `approval` shows the latest recommendation read-only. Other roles and stages see no form.
+- **Staff `case` screen.** As in the prototype, a "Next action" card. For an officer on a case in `review` it has a "Recommend decision" button that opens a "Recommend a decision" dialog: the AI recommendation, decision, amount, tenor, reason code and rationale fields, and "Send to approver". A refusal shows its reason in the dialog and keeps the values. In `approval` the card shows who recommended what. Other roles and stages see "No action for your role at this stage."
+- **Score scale.** Case detail adds the rule set's score bands, and the Decision summary draws the prototype's scale: red, gold and green bands, a marker at the score, and a bands caption.
 - **Demo seed.** The raw `Synthetic Applicant Two` row becomes a real `SYN-F2-THIN` submission (₱200,000 / 36 months, web, aged 27, declared ₱56,000) that the pipeline refers. The `SYN-F2-THIN` persona comes from #55.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `workflow-recommendation`: the officer's recommendation on a referred case, product-limit and override rules with reason codes, the move to `approval` with its history entry, roles and tenancy, the recommendation in case detail, the "Recommend a decision" card on the case screen, and the referred F2 demo case.
+- `workflow-recommendation`: the officer's recommendation on a referred case, product-limit and override rules with reason codes, the move to `approval` with its history entry, roles and tenancy, the recommendation in case detail, the "Recommend decision" button and dialog on the case screen, and the referred F2 demo case.
 
 ### Modified Capabilities
 
 - `decisioning-decision-pipeline`: a referral's decision record holds the AI terms when the score has them, and `DecisionMade` for a referral still carries none. Two requirements are modified: "Referrals carry no borrower reasons or terms" and "Reproducible decision record".
 - `workflow-case-tracking`: the activity requirement names the staff user as actor for staff actions.
-- `workflow-case-view`: the case screen allows the officer's recommend card. Everything else stays read-only.
+- `workflow-case-view`: the case screen allows the officer's recommend button. Case detail and the Decision summary add the rule set's score bands and scale.
 - `self-service-application-status`: a case in `approval` shows the borrower `in_review`, as `review` does.
 
 ## Impact
@@ -40,7 +41,7 @@ In F2, a thin bureau file refers Joel's ₱200,000 application. At step 02 the l
   - `products`, `intake`: no change.
 - **Database:** one migration that creates `case_recommendations` (tenant-scoped, ADR-0002) and adds `approval` to the `cases` and `case_activity` stage checks.
 - **API contract:** one new route, a new `CaseRecommendationDto`, `recommendation` on `CaseDetailDto`, and `approval` in the stage enums.
-- **Staff app:** `app/(shell)/case/[id]/page.tsx` (recommend card and server action), `components/stage-pill.tsx` (Approval).
+- **Staff app:** `app/(shell)/case/[id]/page.tsx` (Next action card), `case/[id]/actions.ts` (server action), `components/recommend-dialog.tsx` (dialog), `lib/recommendation.ts` (labels), `components/stage-pill.tsx` (Approval).
 - **Seed:** `db/seed.ts`.
 - **Config:** the API's rate limit reads an optional `THROTTLE_LIMIT` (default 100), which the staff Playwright suite raises, because the suite runs past 100 requests a minute with these tests.
 - **Stacking:** built on #55 (`feat/55-simulated-bank-statement-analysis-adapter`), which adds `SYN-F2-THIN` and also modifies `decisioning-decision-pipeline`, in a different requirement. This PR opens only after #55 merges and this branch is rebased onto `origin/main`.

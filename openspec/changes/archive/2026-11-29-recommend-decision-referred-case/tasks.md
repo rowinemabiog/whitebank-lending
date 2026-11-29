@@ -56,6 +56,8 @@ Set up like `workflow-case-view.e2e-spec.ts`: random tenants A and B, each with 
 
 - [x] 6.5 Read the throttle limit from `THROTTLE_LIMIT` (default 100) in `app.module.ts`, set it to 10000 in the Playwright API webServer env, and document it in `apps/api/.env.example` (design decision 16). Verify: the full staff suite passes.
 
+- [x] 6.6 Add `decision.bands` to case detail and draw the score scale with its caption in the Decision summary (design decision 17); update the `F1 case shows score 742 (A) and every rule passed` and `The F1 case shows 742 (A), all rules passed and simulated badges` tests. Verify: both pass.
+
 ## 7. Integration check
 
 - [x] 7.1 Run `pnpm format:check && pnpm turbo run lint typecheck build test` and `pnpm exec openspec validate --all --strict`. Verify: both exit 0.

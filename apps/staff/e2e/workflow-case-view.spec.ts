@@ -17,6 +17,12 @@ test('The F1 case shows 742 (A), all rules passed and simulated badges', async (
   await expect(page.getByText('Auto-approved.')).toBeVisible();
   const summary = card(page, 'Decision summary');
   await expect(summary).toContainText('742');
+  await expect(
+    summary.getByRole('img', { name: "Score 742 on the rule set's bands" }),
+  ).toBeVisible();
+  await expect(summary).toContainText(
+    'Bands from rule set PL v1: decline below 600 · refer 600–699 · approve 700+',
+  );
   await expect(summary.getByText('A', { exact: true })).toBeVisible();
   await expect(summary).toContainText('₱150,000 over 24 months at 14.40%');
   const rules = card(page, 'Policy rule results').getByRole('listitem');

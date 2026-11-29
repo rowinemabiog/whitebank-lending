@@ -2256,6 +2256,25 @@
           "consents"
         ]
       },
+      "CaseBandsDto": {
+        "type": "object",
+        "properties": {
+          "declineBelow": {
+            "type": "integer",
+            "example": 600,
+            "description": "Scores below this decline"
+          },
+          "approveFrom": {
+            "type": "integer",
+            "example": 700,
+            "description": "Scores from this approve"
+          }
+        },
+        "required": [
+          "declineBelow",
+          "approveFrom"
+        ]
+      },
       "CaseRuleResultDto": {
         "type": "object",
         "properties": {
@@ -2472,6 +2491,16 @@
             "example": "0.018",
             "description": "A ratio, a decimal string"
           },
+          "bands": {
+            "nullable": true,
+            "description": "The rule set version's score bands; null without a rule set",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CaseBandsDto"
+              }
+            ]
+          },
           "ruleResults": {
             "type": "array",
             "items": {
@@ -2524,6 +2553,7 @@
           "score",
           "grade",
           "probabilityOfDefault",
+          "bands",
           "ruleResults",
           "triggers",
           "scoreReasons",

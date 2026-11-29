@@ -213,6 +213,14 @@ export class CaseTermsDto {
   annualRate!: string;
 }
 
+export class CaseBandsDto {
+  @ApiProperty({ type: 'integer', example: 600, description: 'Scores below this decline' })
+  declineBelow!: number;
+
+  @ApiProperty({ type: 'integer', example: 700, description: 'Scores from this approve' })
+  approveFrom!: number;
+}
+
 export class CaseCheckDto {
   @ApiProperty({ enum: CHECK_CATEGORIES })
   category!: CheckCategory;
@@ -269,6 +277,13 @@ export class CaseDecisionDto {
     description: 'A ratio, a decimal string',
   })
   probabilityOfDefault!: string | null;
+
+  @ApiProperty({
+    type: CaseBandsDto,
+    nullable: true,
+    description: "The rule set version's score bands; null without a rule set",
+  })
+  bands!: CaseBandsDto | null;
 
   @ApiProperty({ type: [CaseRuleResultDto] })
   ruleResults!: CaseRuleResultDto[];
@@ -468,7 +483,7 @@ const toApplication = (a: ApplicationRecord): CaseApplicationDto => ({
   })),
 });
 
-const toDecision = (d: DecisionRecord): CaseDecisionDto => ({
+const toDecision = (d: DecisionRecord, bands: CaseBandsDto | null): CaseDecisionDto => ({
   outcome: d.outcome,
   rulesOutcome: d.rulesOutcome,
   decidedAt: d.decidedAt,
@@ -477,6 +492,7 @@ const toDecision = (d: DecisionRecord): CaseDecisionDto => ({
   score: d.score,
   grade: d.grade,
   probabilityOfDefault: d.probabilityOfDefault?.toFixed(3) ?? null,
+  bands,
   ruleResults: d.ruleResults.map(({ id, kind, result, value }) => ({ id, kind, result, value })),
   triggers: d.triggers.map(({ code, detail }) => ({ code, detail })),
   scoreReasons: d.scoreReasons.map(({ code, direction, staffText }) => ({
@@ -527,6 +543,9 @@ export class CasesController {
       this.intake.get(staff.tenantId, c.applicationId),
       this.decisions.findByApplication(staff.tenantId, c.applicationId),
     ]);
+    const bands =
+      decision &&
+      (await this.decisions.bands(staff.tenantId, decision.productCode, decision.ruleSetVersion));
     return {
       ...toDto(c),
       activity: c.activity.map(({ actor, action, occurredAt, stageBefore, stageAfter }) => ({
@@ -537,7 +556,7 @@ export class CasesController {
         stageAfter,
       })),
       application: application && toApplication(application),
-      decision: decision && toDecision(decision),
+      decision: decision && toDecision(decision, bands),
       recommendation: c.recommendation && toRecommendation(c.recommendation),
     };
   }

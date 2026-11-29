@@ -175,6 +175,7 @@ describe('workflow-case-view', () => {
       probabilityOfDefault: '0.018',
       modelVersion: 'cold-start-v1',
       ruleSetVersion: 1,
+      bands: { declineBelow: 600, approveFrom: 700 },
       borrowerReasonCodes: [],
       recommendedTerms: { amount: '150000.00', tenorMonths: 24, annualRate: '14.40' },
     });
