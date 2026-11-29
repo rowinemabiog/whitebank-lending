@@ -40,11 +40,13 @@ import { CONSENT_TYPES, IntakeService, type ApplicationRecord, type ConsentType 
 import type { ProviderMode } from '../integration-hub';
 import { CurrentStaff, Roles, type StaffPrincipal } from '../platform';
 import {
+  APPROVAL_ACTIONS,
   CASE_STAGES,
   DOCUMENT_REQUEST_STATUSES,
   DOCUMENT_TYPES,
   REASON_CODE_KEYS,
   RECOMMENDATION_DECISIONS,
+  type ApprovalAction,
   type CaseChannel,
   type CaseDocumentRequest,
   type CaseRecommendation,
@@ -402,6 +404,31 @@ export class CaseRecommendationDto {
   recommendedAt!: Date;
 }
 
+export class ApproveCaseDto {
+  @ApiProperty({
+    enum: APPROVAL_ACTIONS,
+    example: 'approve',
+    description:
+      'approve: send the recommended terms as the offer; return: send back to the officer',
+  })
+  @IsIn(APPROVAL_ACTIONS)
+  action!: ApprovalAction;
+}
+
+export class CaseApprovalDto {
+  @ApiProperty({ enum: APPROVAL_ACTIONS })
+  action!: ApprovalAction;
+
+  @ApiProperty({ enum: CASE_STAGES, example: 'offer', description: 'The case stage after it' })
+  stage!: CaseStage;
+
+  @ApiProperty({ example: 'Rina Aquino', description: "The approver's display name" })
+  decidedBy!: string;
+
+  @ApiProperty({ format: 'date-time' })
+  decidedAt!: Date;
+}
+
 export class RequestDocumentsDto {
   @ApiProperty({ enum: DOCUMENT_TYPES, example: 'bank_statements' })
   @IsIn(DOCUMENT_TYPES)
@@ -454,7 +481,7 @@ export class CaseDetailDto extends CaseDto {
   documentRequest!: CaseDocumentRequestDto | null;
 }
 
-const toDto = (c: CaseView): CaseDto => ({
+export const toDto = (c: CaseView): CaseDto => ({
   id: c.id,
   applicationId: c.applicationId,
   displayName: c.displayName,
@@ -469,7 +496,7 @@ const toDto = (c: CaseView): CaseDto => ({
   updatedAt: c.updatedAt,
 });
 
-const toRecommendation = (r: CaseRecommendation): CaseRecommendationDto => ({
+export const toRecommendation = (r: CaseRecommendation): CaseRecommendationDto => ({
   decision: r.decision,
   amount: r.amount && formatMoney(r.amount),
   tenorMonths: r.tenorMonths,
@@ -626,6 +653,27 @@ export class CasesController {
     const r = await this.cases.recommend(staff, id, body);
     if (!r) throw new NotFoundException('Case not found');
     return toRecommendation(r);
+  }
+
+  @Post(':id/approval')
+  @Roles('approver')
+  @ApiCreatedResponse({ type: CaseApprovalDto })
+  @ApiBadRequestResponse({ description: 'id is not a UUID, or the action is unknown' })
+  @ApiForbiddenResponse({
+    description:
+      'Only approvers decide; the recommending user cannot decide; an approval above the user\'s authority (detail starts "Above your authority")',
+  })
+  @ApiNotFoundResponse({ description: 'The tenant has no case with this id' })
+  @ApiConflictResponse({ description: 'The case is not in approval' })
+  @ApiUnprocessableEntityResponse({ description: 'Approving a decline recommendation' })
+  async decide(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() { action }: ApproveCaseDto,
+    @CurrentStaff() staff: StaffPrincipal,
+  ): Promise<CaseApprovalDto> {
+    const d = await this.cases.decide(staff, id, action);
+    if (!d) throw new NotFoundException('Case not found');
+    return d;
   }
 
   @Post(':id/document-requests')

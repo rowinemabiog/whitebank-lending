@@ -22,6 +22,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import type { Request, Response } from 'express';
 import { createHash } from 'node:crypto';
 import { MoreThan, Repository } from 'typeorm';
+import type { Decimal } from '../common/money';
 import { ChannelToken } from './channel-client.entity';
 import { StaffSession } from './staff-identity.entity';
 
@@ -45,6 +46,7 @@ export interface StaffPrincipal {
   username: string;
   displayName: string;
   roles: StaffRole[];
+  approvalAuthority: { limit: Decimal; grades: string[] } | null;
   tokenHash: string;
 }
 
@@ -170,6 +172,10 @@ export class AuthGuard implements CanActivate {
       username: user.username,
       displayName: user.displayName,
       roles,
+      approvalAuthority:
+        user.approvalLimit && user.approvalGrades
+          ? { limit: user.approvalLimit, grades: user.approvalGrades }
+          : null,
       tokenHash,
     };
 

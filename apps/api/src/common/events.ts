@@ -39,6 +39,10 @@ export interface DomainEvents {
     readonly recommendedTerms: LoanTerms | null;
     readonly reasonCodes: readonly string[]; // borrower-safe codes only
   };
+  CaseApproved: {
+    readonly applicationId: string;
+    readonly approvedTerms: LoanTerms;
+  };
   OfferAccepted: {
     readonly applicationId: string;
     readonly offerId: string;

@@ -153,3 +153,31 @@ export async function uploadedStatements(request: APIRequestContext, r: Referred
   });
   expect(uploaded.status()).toBe(201);
 }
+
+export async function recommendedApplicant(
+  request: APIRequestContext,
+  persona: 'SYN-F2-THIN' | 'SYN-OUTAGE' = 'SYN-F2-THIN',
+): Promise<string> {
+  const r = await referredApplication(request, persona);
+  const recommended = await request.post(`${apiUrl}/v1/cases/${r.caseId}/recommendation`, {
+    headers: r.officer,
+    data:
+      persona === 'SYN-OUTAGE'
+        ? {
+            decision: 'approve',
+            amount: '200000.00',
+            tenorMonths: 36,
+            reasonCode: 'POLICY_EXCEPTION',
+            rationale: 'Approve as requested; scoring was unavailable.',
+          }
+        : {
+            decision: 'counter',
+            amount: '120000.00',
+            tenorMonths: 36,
+            reasonCode: 'VERIFIED_INCOME',
+            rationale: 'Statements confirm salary; repayments stay low.',
+          },
+  });
+  expect(recommended.status()).toBe(201);
+  return r.name;
+}

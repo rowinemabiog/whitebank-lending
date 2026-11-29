@@ -25,3 +25,13 @@ A second `DecisionMade` with outcome `approved`, or a `CaseApproved`, for an app
 - **GIVEN** the F1 application has an offer for 150000.00 over 24 months at 14.40
 - **WHEN** `DecisionMade` with outcome `approved` and recommended terms 100000.00 over 12 months at 14.40 is published again for the tenant for that application, and then `CaseApproved` with approved terms 100000.00 over 12 months at 14.40
 - **THEN** the borrower's offer still has the same id, amount `"150000.00"` and tenor 24 months
+
+### Requirement: Only approvals have an offer (LND-SS-002)
+
+`GET /v1/applications/{id}/offer` SHALL return a 404 problem for an application whose decision was not an approval and that no approver approved, and for an unknown application.
+
+#### Scenario: Referred and declined applications have no offer
+
+- **GIVEN** the tenant's `PL` product version 1 and rule set version 1, and every provider runs in simulated mode
+- **WHEN** borrower `SYN-FRAUD-HIGH` submits an application, which is referred, borrower `SYN-F6-SANCTIONS` submits one, which is declined, and each asks for its application's offer once the decision is made
+- **THEN** both responses are 404 problems

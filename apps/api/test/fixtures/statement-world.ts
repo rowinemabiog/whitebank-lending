@@ -8,7 +8,9 @@ import { money } from '../../src/common/money';
 import { AmlEscalation } from '../../src/compliance/aml-escalation.entity';
 import { configureApp } from '../../src/configure-app';
 import { PL_RULE_SET_V1, seedDemoData } from '../../src/db/seed';
+import { Booking } from '../../src/booking/booking.entity';
 import { DecisionRecord, RuleSet } from '../../src/decisioning/decision.entity';
+import { Agreement, LoanDocument } from '../../src/documents/agreement.entity';
 import { ApplicationDocument, StatementAnalysisRecord } from '../../src/documents/statement.entity';
 import { Application } from '../../src/intake/application.entity';
 import { hashToken } from '../../src/platform/auth';
@@ -53,11 +55,16 @@ export function statementWorld() {
     const where = { tenantId: In(tenants) };
     const db = w.db;
     await db.transaction(async (tx) => {
+      await tx.query('ALTER TABLE "loan_documents" DISABLE TRIGGER "loan_documents_immutable"');
+      await tx.getRepository(LoanDocument).delete(where);
+      await tx.query('ALTER TABLE "loan_documents" ENABLE TRIGGER "loan_documents_immutable"');
       await tx.query('ALTER TABLE "decision_records" DISABLE TRIGGER "decision_records_immutable"');
       await tx.getRepository(DecisionRecord).delete(where);
       await tx.query('ALTER TABLE "decision_records" ENABLE TRIGGER "decision_records_immutable"');
     });
     for (const entity of [
+      Booking,
+      Agreement,
       AmlEscalation,
       ApplicationDocument,
       StatementAnalysisRecord,

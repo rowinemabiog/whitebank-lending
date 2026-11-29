@@ -121,15 +121,26 @@ describe('self-service-offer-acceptance', () => {
 
   type Caller = { token: string; customerRef: string };
 
-  const submit = async ({ token, customerRef }: Caller): Promise<string> => {
+  const submit = async ({ token, customerRef }: Caller, body = applicationBody()) => {
     const res = await http()
       .post('/v1/applications')
       .set('Authorization', `Bearer ${token}`)
       .set('X-Customer-Ref', customerRef)
-      .send(applicationBody());
+      .send(body);
     expect(res.status).toBe(201);
     return res.body.id as string;
   };
+
+  const f2Body = () => ({
+    ...applicationBody(),
+    amount: '200000.00',
+    tenorMonths: 36,
+    declaredMonthlyIncome: '56000.00',
+    applicant: {
+      fullName: 'Synthetic Counter-offer Borrower',
+      birthDate: `${new Date().getUTCFullYear() - 27}-01-01`,
+    },
+  });
 
   const decided = (tenantId: string, applicationId: string) =>
     waitFor(() => decisions.findByApplication(tenantId, applicationId));
@@ -200,9 +211,51 @@ describe('self-service-offer-acceptance', () => {
       reasonCodes: [],
     });
     await settle();
+    bus.publish('CaseApproved', tenantId, {
+      applicationId,
+      approvedTerms: { amount: money('100000.00'), tenorMonths: 12, annualRate: money('14.40') },
+    });
+    await settle();
 
     const res = await getOffer(borrower, applicationId);
     expect(res.body).toMatchObject({ id: first.id, amount: '150000.00', tenorMonths: 24 });
+  });
+
+  it("An approver's counter-offer gets an offer at the approved terms", async () => {
+    const { tenantId, token } = await tenant();
+    const borrower = { token, customerRef: 'SYN-F2-THIN' };
+    const applicationId = await submit(borrower, f2Body());
+    await waitFor(
+      async () =>
+        (await db.getRepository(Case).findOneBy({ tenantId, applicationId }))?.stage === 'review',
+    );
+    bus.publish('CaseApproved', tenantId, {
+      applicationId,
+      approvedTerms: { amount: money('120000.00'), tenorMonths: 36, annualRate: money('19.20') },
+    });
+    await waitFor(async () => (await offerRow(tenantId, applicationId))?.installment);
+
+    const res = await getOffer(borrower, applicationId);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      id: expect.any(String),
+      applicationId,
+      status: 'pending',
+      providerMode: 'simulated',
+      amount: '120000.00',
+      tenorMonths: 36,
+      annualRate: '19.20',
+      installment: '5253.33',
+      totalInterest: '69120.00',
+      fee: '1500.00',
+      totalCostOfCredit: '70620.00',
+      totalRepayable: '189120.00',
+      eir: '37.67',
+      disclosureVersion: DISCLOSURE,
+      offeredAt: expect.any(String),
+      acceptance: null,
+    });
   });
 
   it('Referred and declined applications have no offer', async () => {

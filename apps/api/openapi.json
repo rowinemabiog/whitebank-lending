@@ -704,6 +704,72 @@
         ]
       }
     },
+    "/v1/cases/{id}/approval": {
+      "post": {
+        "operationId": "CasesController_decide_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveCaseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseApprovalDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "id is not a UUID, or the action is unknown"
+          },
+          "401": {
+            "description": "Missing, invalid, expired or signed-out token"
+          },
+          "403": {
+            "description": "Only approvers decide; the recommending user cannot decide; an approval above the user's authority (detail starts \"Above your authority\")\n\nThe signed-in user holds no role this route allows"
+          },
+          "404": {
+            "description": "The tenant has no case with this id"
+          },
+          "409": {
+            "description": "The case is not in approval"
+          },
+          "422": {
+            "description": "Approving a decline recommendation"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "cases"
+        ]
+      }
+    },
     "/v1/cases/{id}/document-requests": {
       "post": {
         "operationId": "CasesController_requestDocuments_v1",
@@ -758,6 +824,38 @@
           {
             "bearer": []
           },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/v1/approvals": {
+      "get": {
+        "operationId": "ApprovalsController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or signed-out token"
+          },
+          "403": {
+            "description": "The signed-in user holds no role this route allows"
+          }
+        },
+        "security": [
           {
             "bearer": []
           }
@@ -3036,6 +3134,66 @@
           "rationale"
         ]
       },
+      "ApproveCaseDto": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "return"
+            ],
+            "example": "approve",
+            "description": "approve: send the recommended terms as the offer; return: send back to the officer"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "CaseApprovalDto": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "return"
+            ]
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "review",
+              "approval",
+              "offer",
+              "declined",
+              "documentation",
+              "booking",
+              "pending_checker",
+              "disbursed"
+            ],
+            "example": "offer",
+            "description": "The case stage after it"
+          },
+          "decidedBy": {
+            "type": "string",
+            "example": "Rina Aquino",
+            "description": "The approver's display name"
+          },
+          "decidedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "stage",
+          "decidedBy",
+          "decidedAt"
+        ]
+      },
       "RequestDocumentsDto": {
         "type": "object",
         "properties": {
@@ -3049,6 +3207,160 @@
         },
         "required": [
           "documentType"
+        ]
+      },
+      "ApprovalAuthorityDto": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "string",
+            "example": "1000000.00",
+            "description": "The highest amount the user may approve"
+          },
+          "grades": {
+            "example": [
+              "A",
+              "B",
+              "C"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "limit",
+          "grades"
+        ]
+      },
+      "ApprovalCaseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "applicationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string",
+            "example": "Synthetic Applicant One"
+          },
+          "productCode": {
+            "type": "string",
+            "example": "PL"
+          },
+          "productVersion": {
+            "type": "integer",
+            "example": 1,
+            "description": "Product version the application is pinned to"
+          },
+          "productName": {
+            "type": "string",
+            "example": "Personal loan",
+            "description": "The product's name, or its code if unknown"
+          },
+          "amount": {
+            "type": "string",
+            "example": "150000.00",
+            "description": "Requested amount, a decimal string"
+          },
+          "tenorMonths": {
+            "type": "integer",
+            "example": 24
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "mobile",
+              "web",
+              "branch",
+              "email_file"
+            ],
+            "example": "mobile"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "review",
+              "approval",
+              "offer",
+              "declined",
+              "documentation",
+              "booking",
+              "pending_checker",
+              "disbursed"
+            ],
+            "example": "submitted"
+          },
+          "submittedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "grade": {
+            "type": "string",
+            "nullable": true,
+            "example": "C",
+            "description": "Null without a score"
+          },
+          "recommendation": {
+            "description": "The latest recommendation",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CaseRecommendationDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "applicationId",
+          "displayName",
+          "productCode",
+          "productVersion",
+          "productName",
+          "amount",
+          "tenorMonths",
+          "channel",
+          "stage",
+          "submittedAt",
+          "updatedAt",
+          "grade",
+          "recommendation"
+        ]
+      },
+      "ApprovalsDto": {
+        "type": "object",
+        "properties": {
+          "authority": {
+            "nullable": true,
+            "description": "The signed-in user's approval authority; null when none",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApprovalAuthorityDto"
+              }
+            ]
+          },
+          "cases": {
+            "description": "Cases in approval, newest submission first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApprovalCaseDto"
+            }
+          }
+        },
+        "required": [
+          "authority",
+          "cases"
         ]
       },
       "OfferAcceptanceDto": {

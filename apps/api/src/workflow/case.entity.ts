@@ -125,6 +125,8 @@ export const REASON_CODES = {
   HIGHER_RISK: 'Risk higher than score suggests',
 } as const;
 export type ReasonCode = keyof typeof REASON_CODES;
+export const APPROVAL_ACTIONS = ['approve', 'return'] as const;
+export type ApprovalAction = (typeof APPROVAL_ACTIONS)[number];
 export const REASON_CODE_KEYS = Object.keys(REASON_CODES) as ReasonCode[];
 
 const list = (values: readonly string[]) => values.map((v) => `'${v}'`).join(',');
@@ -141,6 +143,14 @@ const list = (values: readonly string[]) => values.map((v) => `'${v}'`).join(','
   `(amount IS NULL) = (decision = 'decline') AND (tenor_months IS NULL) = (decision = 'decline')`,
 )
 @Check('CHK_case_recommendations_ai_terms', `(ai_amount IS NULL) = (ai_tenor_months IS NULL)`)
+@Check(
+  'CHK_case_recommendations_approval_action',
+  `approval_action IS NULL OR approval_action IN (${list(APPROVAL_ACTIONS)})`,
+)
+@Check(
+  'CHK_case_recommendations_decided',
+  `(approval_action IS NULL) = (decided_by_user_id IS NULL) AND (approval_action IS NULL) = (decided_by_name IS NULL) AND (approval_action IS NULL) = (decided_at IS NULL)`,
+)
 export class CaseRecommendation {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -196,6 +206,18 @@ export class CaseRecommendation {
 
   @Column({ name: 'created_at', type: 'timestamptz', default: () => 'now()' })
   createdAt!: Date;
+
+  @Column({ name: 'approval_action', type: 'text', nullable: true })
+  approvalAction!: ApprovalAction | null;
+
+  @Column({ name: 'decided_by_user_id', type: 'uuid', nullable: true })
+  decidedByUserId!: string | null;
+
+  @Column({ name: 'decided_by_name', type: 'text', nullable: true })
+  decidedByName!: string | null;
+
+  @Column({ name: 'decided_at', type: 'timestamptz', nullable: true })
+  decidedAt!: Date | null;
 
   @ManyToOne(() => Case, { onDelete: 'CASCADE' })
   @JoinColumn([
