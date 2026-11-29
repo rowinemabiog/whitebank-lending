@@ -30,4 +30,4 @@
 
 ## 6. Docs
 
-- [ ] 6.1 When archiving, update the `workflow-credit-approval` spec's Purpose: the approver approves, returns, or confirms a decline. Verify: `openspec validate --all --strict` passes.
+- [x] 6.1 When archiving, update the `workflow-credit-approval` spec's Purpose: the approver approves, returns, or confirms a decline. Verify: `openspec validate --all --strict` passes.
