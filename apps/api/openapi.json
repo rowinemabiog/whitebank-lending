@@ -846,7 +846,7 @@
             "description": "The case is not in approval"
           },
           "422": {
-            "description": "Approving a decline recommendation"
+            "description": "The action does not match the recommendation: approve on a decline, or decline on an approve or counter"
           }
         },
         "security": [
@@ -3451,10 +3451,11 @@
             "type": "string",
             "enum": [
               "approve",
-              "return"
+              "return",
+              "decline"
             ],
             "example": "approve",
-            "description": "approve: send the recommended terms as the offer; return: send back to the officer"
+            "description": "approve: send the recommended terms as the offer; return: send back to the officer; decline: confirm a decline recommendation"
           }
         },
         "required": [
@@ -3468,7 +3469,8 @@
             "type": "string",
             "enum": [
               "approve",
-              "return"
+              "return",
+              "decline"
             ]
           },
           "stage": {

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { DeclineDialog } from '@/components/decline-dialog';
 import { PageHeader } from '@/components/page-header';
 import { authed } from '@/lib/api';
 import type { components } from '@/lib/api-types';
@@ -13,20 +14,24 @@ type Recommendation = components['schemas']['CaseRecommendationDto'];
 const ERROR_TEXT = {
   authority: '',
   own: 'You recommended this case. Another approver must decide it.',
-  decline: 'A decline recommendation can only be returned.',
+  mismatch: 'This action does not match the recommendation.',
   stale: 'This case is no longer waiting for approval.',
 };
 type ErrorCode = keyof typeof ERROR_TEXT;
 const DONE_TEXT = {
   approved: 'Approved. Offer sent to the borrower.',
   returned: 'Returned to the officer.',
+  declined: 'Declined.',
 };
+
+const DONE = { approve: 'approved', return: 'returned', decline: 'declined' } as const;
 
 async function decide(formData: FormData) {
   'use server';
   const id = String(formData.get('id'));
   const action = formData.get('action');
-  if (action !== 'approve' && action !== 'return') throw new Error('Unknown approval action');
+  if (action !== 'approve' && action !== 'return' && action !== 'decline')
+    throw new Error('Unknown approval action');
   const { response, error } = await (
     await authed()
   ).POST('/v1/cases/{id}/approval', { params: { path: { id } }, body: { action } });
@@ -38,17 +43,13 @@ async function decide(formData: FormData) {
       : response.status === 403
         ? 'own'
         : response.status === 422
-          ? 'decline'
+          ? 'mismatch'
           : response.status === 404 || response.status === 409
             ? 'stale'
             : null;
   if (!response.ok && !code) throw new Error(`POST approval failed with ${response.status}`);
   revalidatePath('/approvals');
-  redirect(
-    code
-      ? `/approvals?error=${code}`
-      : `/approvals?done=${action === 'approve' ? 'approved' : 'returned'}`,
-  );
+  redirect(code ? `/approvals?error=${code}` : `/approvals?done=${DONE[action]}`);
 }
 
 function gradeList(grades: string[]) {
@@ -155,7 +156,9 @@ export default async function Approvals({ searchParams }: PageProps<'/approvals'
                   <td className="px-4 py-3">
                     <form action={decide} className="flex justify-end gap-2">
                       <input type="hidden" name="id" value={c.id} />
-                      {c.recommendation.decision !== 'decline' && (
+                      {c.recommendation.decision === 'decline' ? (
+                        <DeclineDialog caseId={c.id} />
+                      ) : (
                         <button
                           type="submit"
                           name="action"

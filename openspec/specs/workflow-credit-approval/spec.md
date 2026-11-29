@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The approver's decision on an officer's recommendation (F2 step 07). Each staff user may hold an individual approval authority: a limit and allowed grades (LND-WF-004, without the tenant matrix). An approver approves within that authority, or returns the case to the officer, and never decides a recommendation they made themselves (LND-CMP-011). An approval moves the case to `offer` and publishes `CaseApproved` with the recommended terms at the grade's rate, from which self-service builds the borrower's offer. `GET /v1/approvals` and the staff `approvals` screen list the cases waiting. The demo seed gives Rina Aquino ₱1,000,000 for grades A–C, and F2 runs from submission to disbursed.
+The approver's decision on an officer's recommendation (F2 step 07). Each staff user may hold an individual approval authority: a limit and allowed grades (LND-WF-004, without the tenant matrix). An approver approves within that authority, returns the case to the officer, or confirms an officer's decline, which moves the case to `declined`, and never decides a recommendation they made themselves (LND-CMP-011). An approval moves the case to `offer` and publishes `CaseApproved` with the recommended terms at the grade's rate, from which self-service builds the borrower's offer. `GET /v1/approvals` and the staff `approvals` screen list the cases waiting. The demo seed gives Rina Aquino ₱1,000,000 for grades A–C, and F2 runs from submission to disbursed.
 
 ## Requirements
 
@@ -42,13 +42,19 @@ An `approve` whose recommended amount is above the user's approval limit, on a c
 
 ### Requirement: The recommender cannot decide their own recommendation (LND-CMP-011)
 
-A user who made the case's latest recommendation SHALL get a 403 problem for `approve` and for `return`, whatever roles and authority they hold, and SHALL change nothing.
+A user who made the case's latest recommendation SHALL get a 403 problem for `approve`, `return` and `decline`, whatever roles and authority they hold, and SHALL change nothing.
 
 #### Scenario: The recommending user cannot approve or return
 
 - **GIVEN** a staff user of tenant A with roles `officer` and `approver`, approval limit 1000000.00 and grades A, B and C is signed in, and the user recommended `counter` 120000.00 over 36 months on tenant A's referred `SYN-F2-THIN` case
 - **WHEN** the user approves that case, and then returns it
 - **THEN** both responses are 403 problems, and the case is still in stage `approval`
+
+#### Scenario: The recommending user cannot decline
+
+- **GIVEN** a staff user of tenant A with roles `officer` and `approver` is signed in, and the user recommended `decline` on tenant A's referred `SYN-F2-THIN` case
+- **WHEN** the user declines that case
+- **THEN** the response is a 403 problem, and the case is still in stage `approval`
 
 ### Requirement: Approver returns a case to the officer (LND-WF-005)
 
@@ -60,16 +66,6 @@ A user who made the case's latest recommendation SHALL get a 403 problem for `ap
 - **WHEN** the user returns that case, and the officer then recommends `counter` 100000.00 over 36 months with a rationale on it
 - **THEN** the return's response is 201 with action `return` and stage `review`, and the recommendation's response is 201
 - **AND** the case's stage is `approval` and its latest recommendation is 100000.00 over 36 months
-
-### Requirement: A decline recommendation cannot be approved (LND-WF-005)
-
-An `approve` on a case whose latest recommendation is `decline` SHALL get a 422 problem that changes nothing. Such a case SHALL only be returned.
-
-#### Scenario: Approving a decline recommendation is refused
-
-- **GIVEN** tenant A's `SYN-F2-THIN` case is in stage `approval` with a `decline` recommendation, and a staff user of tenant A with role `approver`, approval limit 1000000.00 and grades A, B and C is signed in
-- **WHEN** the user approves that case
-- **THEN** the response is a 422 problem, and the case is still in stage `approval`
 
 ### Requirement: The approver's decision is recorded in the case history (LND-WF-011)
 
@@ -146,9 +142,20 @@ The staff `approvals` screen SHALL show `Authority ₱<limit> · grades <grades>
 - **WHEN** they open Approvals
 - **THEN** the case's row is listed with `Counter-offer ₱120,000 / 36 months`, and the screen has no Approve or Return button
 
-### Requirement: Approve and return on the approvals screen (LND-WF-004)
+### Requirement: F2 runs from submission to disbursed (LND-WF-009)
 
-For an approver, each row SHALL have a Return button and, unless the recommendation is `decline`, an Approve button. A success SHALL show `Approved. Offer sent to the borrower.` or `Returned to the officer.` and drop the row. A refusal SHALL show its reason in an alert and keep the row.
+A referred application SHALL go from submission through the officer's statement request, the borrower's upload, the officer's counter-offer, the approver's approval, the borrower's acceptance and signature, and ops booking with checker approval, to stage `disbursed`, with the borrower's offer at the approved terms.
+
+#### Scenario: F2 counter-offer is approved, accepted, signed and disbursed
+
+- **GIVEN** tenant A's `PL` product version 1 uses core product `SIM-PL` with fee 1500.00 and grade C rate 19.20, every provider runs in simulated mode, and tenant A has staff users with roles `officer`, `approver` (approval limit 1000000.00, grades A, B and C), `ops` and `opssup`
+- **WHEN** borrower `SYN-F2-THIN` submits 200000.00 over 36 months, the officer requests bank statements, the borrower uploads them, the officer recommends `counter` 120000.00 over 36 months with reason code `VERIFIED_INCOME`, the approver approves, and the borrower reads the offer
+- **THEN** the offer is 200 with status `pending`, provider mode `simulated`, amount `"120000.00"`, tenor 36 months, annual rate `"19.20"`, installment `"5253.33"`, total interest `"69120.00"`, fee `"1500.00"`, total cost of credit `"70620.00"`, total repayable `"189120.00"` and effective interest rate `"37.67"`
+- **AND** when the borrower accepts and signs, ops submits the booking and the checker approves it, the case reaches stage `disbursed`
+
+### Requirement: Approve, return and decline on the approvals screen (LND-WF-004)
+
+For an approver, each row SHALL have a Return button, plus Decline for a `decline` recommendation or Approve otherwise. Decline SHALL first ask `Decline this application?`; Cancel changes nothing. A success SHALL show `Approved. Offer sent to the borrower.`, `Returned to the officer.` or `Declined.` and drop the row. A refusal SHALL show its reason in an alert and keep the row.
 
 #### Scenario: Approver approves a counter-offer from the approvals screen
 
@@ -169,13 +176,49 @@ For an approver, each row SHALL have a Return button and, unless the recommendat
 - **WHEN** they open Approvals and choose Return on that case's row
 - **THEN** the screen says `Returned to the officer.`, the row is gone, and the case screen shows Review as the current stage
 
-### Requirement: F2 runs from submission to disbursed (LND-WF-009)
+#### Scenario: Approver declines a decline recommendation from the approvals screen
 
-A referred application SHALL go from submission through the officer's statement request, the borrower's upload, the officer's counter-offer, the approver's approval, the borrower's acceptance and signature, and ops booking with checker approval, to stage `disbursed`, with the borrower's offer at the approved terms.
+- **GIVEN** the seeded user `officer` recommended `decline` with reason code `HIGHER_RISK` on a referred `SYN-F2-THIN` case, and the seeded user `approver` (Rina Aquino) is signed in
+- **WHEN** they open Approvals, see the case's row with `Decline` and no Approve button, choose Decline, cancel the dialog, choose Decline again and confirm with Decline in the dialog
+- **THEN** after the cancel the row is still listed, and after the confirm the screen says `Declined.` and the row is gone
+- **AND** the case screen shows Declined as the current stage and `Rina Aquino · Declined by approver` first in the history
 
-#### Scenario: F2 counter-offer is approved, accepted, signed and disbursed
+### Requirement: Approver confirms a decline recommendation (LND-WF-005)
 
-- **GIVEN** tenant A's `PL` product version 1 uses core product `SIM-PL` with fee 1500.00 and grade C rate 19.20, every provider runs in simulated mode, and tenant A has staff users with roles `officer`, `approver` (approval limit 1000000.00, grades A, B and C), `ops` and `opssup`
-- **WHEN** borrower `SYN-F2-THIN` submits 200000.00 over 36 months, the officer requests bank statements, the borrower uploads them, the officer recommends `counter` 120000.00 over 36 months with reason code `VERIFIED_INCOME`, the approver approves, and the borrower reads the offer
-- **THEN** the offer is 200 with status `pending`, provider mode `simulated`, amount `"120000.00"`, tenor 36 months, annual rate `"19.20"`, installment `"5253.33"`, total interest `"69120.00"`, fee `"1500.00"`, total cost of credit `"70620.00"`, total repayable `"189120.00"` and effective interest rate `"37.67"`
-- **AND** when the borrower accepts and signs, ops submits the booking and the checker approves it, the case reaches stage `disbursed`
+`POST /v1/cases/{id}/approval` with action `decline` SHALL record the action, user and time on the latest recommendation, move the case from `approval` to `declined`, add one activity entry with the approver's display name as actor, action `Declined by approver`, stage before `approval` and stage after `declined`, and answer 201 with action `decline`, stage `declined`, the user and the time. It SHALL need no approval authority, publish nothing and leave the decision record unchanged.
+
+#### Scenario: Approver declines a decline recommendation
+
+- **GIVEN** tenant A's `SYN-F2-THIN` case is in stage `approval` with a `decline` recommendation by an officer, and a staff user of tenant A with role `approver`, display name `Synthetic Approver One` and no approval limit or grades is signed in
+- **WHEN** the user declines that case, and opens its detail
+- **THEN** the response is 201 with action `decline`, stage `declined` and `Synthetic Approver One`
+- **AND** the case's stage is `declined`, and its last activity has actor `Synthetic Approver One`, action `Declined by approver`, stage before `approval` and stage after `declined`
+- **AND** the case's decision record is unchanged
+
+#### Scenario: A second decline changes nothing
+
+- **GIVEN** a staff user of tenant A with role `approver` is signed in, and the user declined tenant A's `SYN-F2-THIN` case, now in stage `declined`
+- **WHEN** the user declines that case again
+- **THEN** the response is a 409 problem, the case is still in stage `declined`, and its activity has one `Declined by approver` entry
+
+#### Scenario: Another tenant's case returns 404 on decline
+
+- **GIVEN** tenant B has a `SYN-F2-THIN` case in stage `approval` with a `decline` recommendation, and a staff user of tenant A with role `approver` is signed in
+- **WHEN** the user declines tenant B's case
+- **THEN** the response is a 404 problem, and tenant B's case is still in stage `approval`
+
+### Requirement: The approval action matches the recommendation (LND-WF-005)
+
+A `decline` on a case whose latest recommendation is `approve` or `counter`, and an `approve` on a case whose latest recommendation is `decline`, SHALL get a 422 problem that changes nothing.
+
+#### Scenario: Approving a decline recommendation is refused
+
+- **GIVEN** tenant A's `SYN-F2-THIN` case is in stage `approval` with a `decline` recommendation, and a staff user of tenant A with role `approver`, approval limit 1000000.00 and grades A, B and C is signed in
+- **WHEN** the user approves that case
+- **THEN** the response is a 422 problem, and the case is still in stage `approval`
+
+#### Scenario: Declining a counter-offer recommendation is refused
+
+- **GIVEN** tenant A's `SYN-F2-THIN` case is in stage `approval` with a `counter` recommendation of 120000.00 over 36 months, and a staff user of tenant A with role `approver` is signed in
+- **WHEN** the user declines that case
+- **THEN** the response is a 422 problem, the case is still in stage `approval`, and its activity has no `Declined by approver` entry

@@ -420,7 +420,7 @@ export class ApproveCaseDto {
     enum: APPROVAL_ACTIONS,
     example: 'approve',
     description:
-      'approve: send the recommended terms as the offer; return: send back to the officer',
+      'approve: send the recommended terms as the offer; return: send back to the officer; decline: confirm a decline recommendation',
   })
   @IsIn(APPROVAL_ACTIONS)
   action!: ApprovalAction;
@@ -686,7 +686,10 @@ export class CasesController {
   })
   @ApiNotFoundResponse({ description: 'The tenant has no case with this id' })
   @ApiConflictResponse({ description: 'The case is not in approval' })
-  @ApiUnprocessableEntityResponse({ description: 'Approving a decline recommendation' })
+  @ApiUnprocessableEntityResponse({
+    description:
+      'The action does not match the recommendation: approve on a decline, or decline on an approve or counter',
+  })
   async decide(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() { action }: ApproveCaseDto,

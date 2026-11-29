@@ -125,7 +125,7 @@ export const REASON_CODES = {
   HIGHER_RISK: 'Risk higher than score suggests',
 } as const;
 export type ReasonCode = keyof typeof REASON_CODES;
-export const APPROVAL_ACTIONS = ['approve', 'return'] as const;
+export const APPROVAL_ACTIONS = ['approve', 'return', 'decline'] as const;
 export type ApprovalAction = (typeof APPROVAL_ACTIONS)[number];
 export const REASON_CODE_KEYS = Object.keys(REASON_CODES) as ReasonCode[];
 

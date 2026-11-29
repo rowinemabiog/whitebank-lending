@@ -84,6 +84,12 @@ const recommendedAction = (r: CaseRecommendation) =>
 const approvedAction = (r: CaseRecommendation) =>
   `Approved ${r.decision === 'counter' ? 'counter-offer ' : ''}${wholePesos(r.amount!)} / ${r.tenorMonths} months within authority`;
 
+const APPROVAL_STAGE: Record<ApprovalAction, CaseStage> = {
+  approve: 'offer',
+  return: 'review',
+  decline: 'declined',
+};
+
 const aboveAuthority = (
   amount: Decimal,
   grade: string | null,
@@ -372,10 +378,15 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
       if (rec.recommendedByUserId === staff.userId)
         throw new ForbiddenException('You recommended this case; another approver must decide it');
 
+      if (action === 'approve' && rec.decision === 'decline')
+        throw new UnprocessableEntityException(
+          'A decline recommendation can only be declined or returned',
+        );
+      if (action === 'decline' && rec.decision !== 'decline')
+        throw new UnprocessableEntityException('Only a decline recommendation can be declined');
+
       let terms: LoanTerms | null = null;
       if (action === 'approve') {
-        if (rec.decision === 'decline')
-          throw new UnprocessableEntityException('A decline recommendation can only be returned');
         const authority = staff.approvalAuthority;
         if (
           !authority ||
@@ -390,7 +401,7 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
       }
 
       const now = new Date();
-      const stage: CaseStage = action === 'approve' ? 'offer' : 'review';
+      const stage = APPROVAL_STAGE[action];
       await tx.update(
         CaseRecommendation,
         { id: rec.id, tenantId: c.tenantId },
@@ -406,7 +417,12 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
         tenantId: c.tenantId,
         caseId: c.id,
         actor: staff.displayName,
-        action: action === 'approve' ? approvedAction(rec) : 'Returned to officer',
+        action:
+          action === 'approve'
+            ? approvedAction(rec)
+            : action === 'return'
+              ? 'Returned to officer'
+              : 'Declined by approver',
         occurredAt: now,
         stageBefore: 'approval',
         stageAfter: stage,

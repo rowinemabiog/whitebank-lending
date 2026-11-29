@@ -178,26 +178,33 @@ export async function uploadedStatements(request: APIRequestContext, r: Referred
 export async function recommendedApplicant(
   request: APIRequestContext,
   persona: 'SYN-F2-THIN' | 'SYN-OUTAGE' = 'SYN-F2-THIN',
+  decision: 'counter' | 'decline' = 'counter',
 ): Promise<string> {
   const r = await referredApplication(request, persona);
   const recommended = await request.post(`${apiUrl}/v1/cases/${r.caseId}/recommendation`, {
     headers: r.officer,
     data:
-      persona === 'SYN-OUTAGE'
+      decision === 'decline'
         ? {
-            decision: 'approve',
-            amount: '200000.00',
-            tenorMonths: 36,
-            reasonCode: 'POLICY_EXCEPTION',
-            rationale: 'Approve as requested; scoring was unavailable.',
+            decision: 'decline',
+            reasonCode: 'HIGHER_RISK',
+            rationale: 'Obligations are too high for the income.',
           }
-        : {
-            decision: 'counter',
-            amount: '120000.00',
-            tenorMonths: 36,
-            reasonCode: 'VERIFIED_INCOME',
-            rationale: 'Statements confirm salary; repayments stay low.',
-          },
+        : persona === 'SYN-OUTAGE'
+          ? {
+              decision: 'approve',
+              amount: '200000.00',
+              tenorMonths: 36,
+              reasonCode: 'POLICY_EXCEPTION',
+              rationale: 'Approve as requested; scoring was unavailable.',
+            }
+          : {
+              decision: 'counter',
+              amount: '120000.00',
+              tenorMonths: 36,
+              reasonCode: 'VERIFIED_INCOME',
+              rationale: 'Statements confirm salary; repayments stay low.',
+            },
   });
   expect(recommended.status()).toBe(201);
   return r.name;
