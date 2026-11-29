@@ -36,6 +36,14 @@ export interface Persona {
     monthsOfHistory: number;
   }>;
   esignature?: Behaviour<never>;
+  statements?: Behaviour<{
+    averageMonthlySalaryCredit: string;
+    monthsCovered: number;
+    monthsWithSalaryCredit: number;
+    recurringObligations: { description: string; monthlyAmount: string }[];
+    averageDailyBalance: string;
+    returnedItems: number;
+  }>;
 }
 
 export const PERSONAS: Record<string, Persona> = {
@@ -100,6 +108,43 @@ export const PERSONAS: Record<string, Persona> = {
       },
     },
   },
+  'SYN-F2-THIN': {
+    label: 'F2 thin bureau file, referred; statements confirm salary',
+    bureau: {
+      report: {
+        score: null,
+        activeLoans: [
+          {
+            productType: 'credit-card',
+            outstandingBalance: '42000.00',
+            monthlyInstallment: '6000.00',
+          },
+        ],
+        worstDelinquencyDays: 0,
+      },
+    },
+    income: {
+      result: {
+        ratioOfDeclared: '1',
+        source: 'payroll',
+        employer: 'Brightline BPO Services',
+        monthsOfHistory: 36,
+      },
+    },
+    statements: {
+      delayMs: 150,
+      result: {
+        averageMonthlySalaryCredit: '54800.00',
+        monthsCovered: 3,
+        monthsWithSalaryCredit: 3,
+        recurringObligations: [
+          { description: 'Credit card payment (synthetic)', monthlyAmount: '6000.00' },
+        ],
+        averageDailyBalance: '18450.00',
+        returnedItems: 0,
+      },
+    },
+  },
   'SYN-THIN-FILE': {
     label: 'Thin bureau file, too little history to score',
     bureau: { report: { score: null, activeLoans: [], worstDelinquencyDays: 0 } },
@@ -148,6 +193,7 @@ export const PERSONAS: Record<string, Persona> = {
     fraud: { fail: 'outage' },
     income: { fail: 'outage' },
     esignature: { fail: 'outage' },
+    statements: { fail: 'outage' },
   },
   'SYN-TIMEOUT': {
     label: 'Provider never answers',
@@ -157,6 +203,7 @@ export const PERSONAS: Record<string, Persona> = {
     fraud: { fail: 'timeout' },
     income: { fail: 'timeout' },
     esignature: { fail: 'timeout' },
+    statements: { fail: 'timeout' },
   },
   'SYN-MALFORMED': {
     label: 'Provider replies off-contract',
@@ -166,5 +213,6 @@ export const PERSONAS: Record<string, Persona> = {
     fraud: { fail: 'malformed' },
     income: { fail: 'malformed' },
     esignature: { fail: 'malformed' },
+    statements: { fail: 'malformed' },
   },
 };

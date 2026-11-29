@@ -1,6 +1,6 @@
 # Integration hub: adding a provider adapter
 
-Every external service lending calls (core banking, credit bureau, KYC, AML, fraud, income verification, e-signature) goes through `apps/api/src/integration-hub/`. Other modules inject a category's client class from `integration-hub/index.ts` and never see which provider is behind it (`LND-IH-001`, ADR-0001 R2). `credit-bureau/` is the reference category: copy it. `kyc/`, `aml/`, `fraud/`, `income-verification/` and `esignature/` follow the same layout.
+Every external service lending calls (core banking, credit bureau, KYC, AML, fraud, income verification, e-signature, bank statement analysis) goes through `apps/api/src/integration-hub/`. Other modules inject a category's client class from `integration-hub/index.ts` and never see which provider is behind it (`LND-IH-001`, ADR-0001 R2). `credit-bureau/` is the reference category: copy it. `kyc/`, `aml/`, `fraud/`, `income-verification/`, `esignature/` and `statement-analysis/` follow the same layout.
 
 ## Layout
 

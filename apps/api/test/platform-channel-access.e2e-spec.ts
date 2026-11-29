@@ -53,6 +53,7 @@ const VARS = [
   'FRAUD_MODE',
   'INCOME_VERIFICATION_MODE',
   'ESIGNATURE_MODE',
+  'STATEMENT_ANALYSIS_MODE',
 ] as const;
 const SECRET = 'synthetic-channel-secret-32chars';
 
@@ -293,6 +294,7 @@ describe('platform-channel-access', () => {
       FRAUD_MODE: 'simulated',
       INCOME_VERIFICATION_MODE: 'simulated',
       ESIGNATURE_MODE: 'simulated',
+      STATEMENT_ANALYSIS_MODE: 'simulated',
       CHANNEL_CLIENT_TENANT_ID: tenant,
       CHANNEL_CLIENT_ID: `env-app-${randomUUID()}`,
       CHANNEL_CLIENT_SECRET: 'dev-only-channel-secret-change-me-0000',

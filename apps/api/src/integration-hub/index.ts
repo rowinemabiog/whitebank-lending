@@ -60,4 +60,15 @@ export {
   runEsignatureConformance,
   type EsignatureSubjects,
 } from './esignature/esignature.conformance';
+export {
+  StatementAnalysisClient,
+  type RecurringObligation,
+  type StatementAnalysis,
+  type StatementFile,
+  type StatementInquiry,
+} from './statement-analysis/statement-analysis';
+export {
+  runStatementAnalysisConformance,
+  type StatementAnalysisSubjects,
+} from './statement-analysis/statement-analysis.conformance';
 export { ProviderUnavailable, type UnavailableReason } from './provider-unavailable';
