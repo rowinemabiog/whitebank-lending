@@ -60,6 +60,11 @@ export async function seedDemoData(db: DataSource): Promise<void> {
         [PHASE1_TENANT, username, displayName, title, unit, roles],
       );
     await tx.query(
+      `UPDATE "staff_users" SET "approval_limit" = 1000000.00, "approval_grades" = '{A,B,C}'
+       WHERE "tenant_id" = $1 AND "username" = 'approver'`,
+      [PHASE1_TENANT],
+    );
+    await tx.query(
       `INSERT INTO "loan_products" ("tenant_id", "code", "version", "name", "core_product_code",
          "min_amount", "max_amount", "min_tenor_months", "max_tenor_months", "fee", "auto_approval_limit", "automation")
        VALUES ($1, 'PL', 1, 'Personal loan', 'SIM-PL', 20000.00, 500000.00, 6, 36, 1500.00, 300000.00, 'live')

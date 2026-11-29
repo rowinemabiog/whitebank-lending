@@ -5,7 +5,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { DataSource, IsNull } from 'typeorm';
-import { EventBus, type DomainEvent } from '../common/events';
+import { EventBus, type LoanTerms } from '../common/events';
 import type { Decimal } from '../common/money';
 import { IntakeService } from '../intake';
 import { CoreBankingClient, type ProviderMode } from '../integration-hub';
@@ -41,13 +41,22 @@ export class OffersService implements OnModuleInit, BeforeApplicationShutdown {
   ) {}
 
   onModuleInit(): void {
-    this.bus.on('DecisionMade', 'self-service.offers', (e) => {
-      const run = this.offer(e);
+    const track = (run: Promise<void>) => {
       this.running.add(run);
       const done = () => this.running.delete(run);
       run.then(done, done);
       return run;
-    });
+    };
+    this.bus.on('DecisionMade', 'self-service.offers', ({ tenantId, payload: p }) =>
+      track(
+        p.outcome === 'approved' && p.recommendedTerms
+          ? this.offer(tenantId, p.applicationId, p.recommendedTerms)
+          : Promise.resolve(),
+      ),
+    );
+    this.bus.on('CaseApproved', 'self-service.offers', ({ tenantId, payload: p }) =>
+      track(this.offer(tenantId, p.applicationId, p.approvedTerms)),
+    );
   }
 
   // In-flight offers finish before TypeORM closes the connection (onApplicationShutdown).
@@ -118,9 +127,8 @@ export class OffersService implements OnModuleInit, BeforeApplicationShutdown {
     return { offer, created: true };
   }
 
-  private async offer({ tenantId, payload: p }: DomainEvent<'DecisionMade'>): Promise<void> {
-    if (p.outcome !== 'approved' || !p.recommendedTerms) return;
-    const application = await this.intake.get(tenantId, p.applicationId);
+  private async offer(tenantId: string, applicationId: string, terms: LoanTerms): Promise<void> {
+    const application = await this.intake.get(tenantId, applicationId);
     if (!application) return;
     const product = await this.products.getVersion(
       tenantId,
@@ -135,14 +143,14 @@ export class OffersService implements OnModuleInit, BeforeApplicationShutdown {
       .into(Offer)
       .values({
         tenantId,
-        applicationId: p.applicationId,
+        applicationId,
         customerRef: application.customerRef,
         productCode: product.code,
         productVersion: product.version,
         coreProductCode: product.coreProductCode,
-        amount: p.recommendedTerms.amount,
-        tenorMonths: p.recommendedTerms.tenorMonths,
-        annualRate: p.recommendedTerms.annualRate,
+        amount: terms.amount,
+        tenorMonths: terms.tenorMonths,
+        annualRate: terms.annualRate,
         fee: product.fee,
         disclosureVersion: DISCLOSURE_VERSION,
       })

@@ -1,13 +1,14 @@
 import {
   BeforeApplicationShutdown,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   OnModuleInit,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { DataSource, In, Not, type EntityManager, type FindOptionsWhere } from 'typeorm';
-import { EventBus, type DomainEvent, type EventName } from '../common/events';
+import { EventBus, type DomainEvent, type EventName, type LoanTerms } from '../common/events';
 import { Decimal, formatAmount } from '../common/money';
 import { DecisionsService } from '../decisioning';
 import type { StaffPrincipal } from '../platform';
@@ -19,6 +20,7 @@ import {
   CaseRecommendation,
   CLOSED_STAGES,
   REASON_CODES,
+  type ApprovalAction,
   type CaseChannel,
   type CaseStage,
   type DocumentType,
@@ -36,6 +38,18 @@ export type CaseDetail = CaseView & {
   documentRequest: CaseDocumentRequest | null;
 };
 
+export type AwaitingApproval = CaseView & {
+  grade: string | null;
+  recommendation: CaseRecommendation;
+};
+
+export interface ApprovalDecision {
+  action: ApprovalAction;
+  stage: CaseStage;
+  decidedBy: string;
+  decidedAt: Date;
+}
+
 export interface RecommendInput {
   decision: RecommendationDecision;
   amount?: string;
@@ -47,6 +61,7 @@ export interface RecommendInput {
 /** Fixed openings the staff page matches to pick its alert (design decision 11). */
 export const NEEDS_REASON = 'This differs from the AI recommendation';
 export const OUTSIDE_LIMITS = "Outside the product's limits";
+export const ABOVE_AUTHORITY = 'Above your authority';
 
 const NO_OPEN_REQUEST = 'No document request is open for this application';
 
@@ -54,8 +69,8 @@ const REQUEST_ACTIONS: Record<DocumentType, string> = {
   bank_statements: 'Requested bank statements, 3 months',
 };
 
-const notInReview = (stage: CaseStage) =>
-  new ConflictException(`The case is in ${stage}, not review`);
+const notIn = (stage: CaseStage, expected: CaseStage) =>
+  new ConflictException(`The case is in ${stage}, not ${expected}`);
 const waiting = () => new ConflictException("The case is waiting for the borrower's documents");
 
 const wholePesos = (d: Decimal) => `₱${formatAmount(d).split('.')[0]}`;
@@ -65,6 +80,20 @@ const recommendedAction = (r: CaseRecommendation) =>
     ? 'Recommended decline'
     : `Recommended ${r.decision === 'approve' ? 'approval' : 'counter-offer'} ${wholePesos(r.amount!)} / ${r.tenorMonths} months`) +
   (r.override ? ` · override: ${REASON_CODES[r.reasonCode!]}` : '');
+
+const approvedAction = (r: CaseRecommendation) =>
+  `Approved ${r.decision === 'counter' ? 'counter-offer ' : ''}${wholePesos(r.amount!)} / ${r.tenorMonths} months within authority`;
+
+const aboveAuthority = (
+  amount: Decimal,
+  grade: string | null,
+  authority: StaffPrincipal['approvalAuthority'],
+) =>
+  new ForbiddenException(
+    authority
+      ? `${ABOVE_AUTHORITY}: ${wholePesos(amount)} ${grade ? `at grade ${grade}` : 'with no grade'}. Your limit is ${wholePesos(authority.limit)}, grades ${authority.grades.join(', ')}.`
+      : `${ABOVE_AUTHORITY}: you have no approval authority.`,
+  );
 
 type EventStage = Exclude<CaseStage, 'submitted' | 'approval'>;
 
@@ -211,7 +240,7 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
   ): Promise<CaseRecommendation | null> {
     const c = await this.db.getRepository(Case).findOneBy({ tenantId: staff.tenantId, id: caseId });
     if (!c) return null;
-    if (c.stage !== 'review') throw notInReview(c.stage);
+    if (c.stage !== 'review') throw notIn(c.stage, 'review');
 
     const priced = input.decision !== 'decline';
     const { amount: rawAmount, tenorMonths } = input;
@@ -253,7 +282,7 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
         where: { tenantId: c.tenantId, id: c.id },
         lock: { mode: 'pessimistic_write' },
       });
-      if (locked!.stage !== 'review') throw notInReview(locked!.stage);
+      if (locked!.stage !== 'review') throw notIn(locked!.stage, 'review');
       if (await this.openRequestOf(tx, c)) throw waiting();
       const now = new Date();
       const rec = await tx.save(
@@ -292,6 +321,112 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
     });
   }
 
+  async decide(
+    staff: StaffPrincipal,
+    caseId: string,
+    action: ApprovalAction,
+  ): Promise<ApprovalDecision | null> {
+    const found = await this.db
+      .getRepository(Case)
+      .findOneBy({ tenantId: staff.tenantId, id: caseId });
+    if (!found) return null;
+    // Outside the transaction: these services take a second pooled connection while it holds one.
+    const [d, p] =
+      action === 'approve'
+        ? await Promise.all([
+            this.decisions.findByApplication(found.tenantId, found.applicationId),
+            this.products.getVersion(found.tenantId, found.productCode, found.productVersion),
+          ])
+        : [null, null];
+    const grade = d?.grade ?? null;
+
+    const result = await this.db.transaction(async (tx) => {
+      const c = (await tx.findOne(Case, {
+        where: { tenantId: found.tenantId, id: found.id },
+        lock: { mode: 'pessimistic_write' },
+      }))!;
+      if (c.stage !== 'approval') throw notIn(c.stage, 'approval');
+      const rec = await tx.findOneOrFail(CaseRecommendation, {
+        where: { tenantId: c.tenantId, caseId: c.id },
+        order: { createdAt: 'DESC', id: 'DESC' },
+      });
+      if (rec.recommendedByUserId === staff.userId)
+        throw new ForbiddenException('You recommended this case; another approver must decide it');
+
+      let terms: LoanTerms | null = null;
+      if (action === 'approve') {
+        if (rec.decision === 'decline')
+          throw new UnprocessableEntityException('A decline recommendation can only be returned');
+        const authority = staff.approvalAuthority;
+        if (
+          !authority ||
+          !grade ||
+          rec.amount!.gt(authority.limit) ||
+          !authority.grades.includes(grade)
+        )
+          throw aboveAuthority(rec.amount!, grade, authority);
+        const rate = p?.rates.find((r) => r.grade === grade)?.annualRate;
+        if (!rate) throw new Error(`case ${c.id} has no rate for grade ${grade}`);
+        terms = { amount: rec.amount!, tenorMonths: rec.tenorMonths!, annualRate: rate };
+      }
+
+      const now = new Date();
+      const stage: CaseStage = action === 'approve' ? 'offer' : 'review';
+      await tx.update(
+        CaseRecommendation,
+        { id: rec.id, tenantId: c.tenantId },
+        {
+          approvalAction: action,
+          decidedByUserId: staff.userId,
+          decidedByName: staff.displayName,
+          decidedAt: now,
+        },
+      );
+      await tx.update(Case, { id: c.id, tenantId: c.tenantId }, { stage, updatedAt: now });
+      await tx.insert(CaseActivity, {
+        tenantId: c.tenantId,
+        caseId: c.id,
+        actor: staff.displayName,
+        action: action === 'approve' ? approvedAction(rec) : 'Returned to officer',
+        occurredAt: now,
+        stageBefore: 'approval',
+        stageAfter: stage,
+        eventId: null,
+      });
+      const decision: ApprovalDecision = {
+        action,
+        stage,
+        decidedBy: staff.displayName,
+        decidedAt: now,
+      };
+      return { applicationId: c.applicationId, terms, decision };
+    });
+    if (result.terms)
+      this.bus.publish('CaseApproved', staff.tenantId, {
+        applicationId: result.applicationId,
+        approvedTerms: result.terms,
+      });
+    return result.decision;
+  }
+
+  async awaitingApproval(tenantId: string): Promise<AwaitingApproval[]> {
+    const cases = await this.inStage(tenantId, 'approval');
+    if (!cases.length) return [];
+    const [recs, decisions] = await Promise.all([
+      this.db.getRepository(CaseRecommendation).find({
+        where: { tenantId, caseId: In(cases.map((c) => c.id)) },
+        order: { createdAt: 'ASC', id: 'ASC' },
+      }),
+      Promise.all(cases.map((c) => this.decisions.findByApplication(tenantId, c.applicationId))),
+    ]);
+    const latest = new Map(recs.map((r) => [r.caseId, r]));
+    return cases.map((c, i) => ({
+      ...c,
+      grade: decisions[i]?.grade ?? null,
+      recommendation: latest.get(c.id)!,
+    }));
+  }
+
   requestDocuments(
     staff: StaffPrincipal,
     caseId: string,
@@ -303,7 +438,7 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
         lock: { mode: 'pessimistic_write' },
       });
       if (!c) return null;
-      if (c.stage !== 'review') throw notInReview(c.stage);
+      if (c.stage !== 'review') throw notIn(c.stage, 'review');
       if (await this.openRequestOf(tx, c)) throw waiting();
       const now = new Date();
       const request = await tx.save(
