@@ -1,0 +1,53 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { authed } from '@/lib/api';
+import type { Recommendation, ReasonCode, RecommendState } from '@/lib/recommendation';
+
+export async function recommend(_: RecommendState, formData: FormData): Promise<RecommendState> {
+  const field = (name: string) => String(formData.get(name) ?? '');
+  const id = field('id');
+  const values = {
+    decision: field('decision'),
+    amount: field('amount'),
+    tenorMonths: field('tenorMonths'),
+    reasonCode: field('reasonCode'),
+    rationale: field('rationale'),
+  };
+  const decision = values.decision as Recommendation['decision'];
+  const terms =
+    decision === 'decline'
+      ? {}
+      : decision === 'approve'
+        ? { amount: field('requestedAmount'), tenorMonths: Number(field('requestedTenor')) }
+        : { amount: `${values.amount}.00`, tenorMonths: Number(values.tenorMonths) };
+  const { response, error } = await (
+    await authed()
+  ).POST('/v1/cases/{id}/recommendation', {
+    params: { path: { id } },
+    body: {
+      decision,
+      ...terms,
+      ...(values.reasonCode && { reasonCode: values.reasonCode as ReasonCode }),
+      rationale: values.rationale,
+    },
+  });
+  if (response.ok) {
+    revalidatePath(`/case/${id}`);
+    redirect(`/case/${encodeURIComponent(id)}`);
+  }
+  const detail = String((error as { detail?: unknown } | undefined)?.detail ?? '');
+  const message =
+    response.status === 404 || response.status === 409
+      ? 'This case is no longer in review.'
+      : response.status === 422 && detail.startsWith('This differs')
+        ? 'This differs from the AI recommendation. Choose a reason code.'
+        : response.status === 422 && detail.startsWith('Outside the product')
+          ? "Amount or tenor is outside the product's limits."
+          : response.status === 400 || response.status === 422
+            ? 'Check the recommendation and try again.'
+            : null;
+  if (!message) throw new Error(`POST recommendation failed with ${response.status}`);
+  return { error: message, values };
+}

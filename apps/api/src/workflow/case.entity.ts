@@ -14,6 +14,7 @@ import { Decimal, numericTransformer } from '../common/money';
 export const CASE_STAGES = [
   'submitted',
   'review',
+  'approval',
   'offer',
   'declined',
   'documentation',
@@ -103,6 +104,98 @@ export class CaseActivity {
 
   @Column({ name: 'event_id', type: 'uuid', nullable: true })
   eventId!: string | null;
+
+  @ManyToOne(() => Case, { onDelete: 'CASCADE' })
+  @JoinColumn([
+    { name: 'case_id', referencedColumnName: 'id' },
+    { name: 'tenant_id', referencedColumnName: 'tenantId' },
+  ])
+  case?: Case;
+}
+
+export const RECOMMENDATION_DECISIONS = ['approve', 'counter', 'decline'] as const;
+export type RecommendationDecision = (typeof RECOMMENDATION_DECISIONS)[number];
+
+export const REASON_CODES = {
+  VERIFIED_INCOME: 'Verified income supports a higher amount',
+  DEPOSIT_RELATIONSHIP: 'Strong deposit relationship with the bank',
+  ADDITIONAL_DOCUMENTS: 'Additional documents reduce risk',
+  COLLATERAL_OR_GUARANTOR: 'Collateral or guarantor offered',
+  POLICY_EXCEPTION: 'Policy exception approved by credit policy',
+  HIGHER_RISK: 'Risk higher than score suggests',
+} as const;
+export type ReasonCode = keyof typeof REASON_CODES;
+export const REASON_CODE_KEYS = Object.keys(REASON_CODES) as ReasonCode[];
+
+const list = (values: readonly string[]) => values.map((v) => `'${v}'`).join(',');
+
+@Entity('case_recommendations')
+@Index('IDX_case_recommendations_tenant_case_created', ['tenantId', 'caseId', 'createdAt'])
+@Check('CHK_case_recommendations_decision', `decision IN (${list(RECOMMENDATION_DECISIONS)})`)
+@Check(
+  'CHK_case_recommendations_reason_code',
+  `reason_code IS NULL OR reason_code IN (${list(REASON_CODE_KEYS)})`,
+)
+@Check(
+  'CHK_case_recommendations_terms',
+  `(amount IS NULL) = (decision = 'decline') AND (tenor_months IS NULL) = (decision = 'decline')`,
+)
+@Check('CHK_case_recommendations_ai_terms', `(ai_amount IS NULL) = (ai_tenor_months IS NULL)`)
+export class CaseRecommendation {
+  @PrimaryGeneratedColumn('uuid')
+  id!: string;
+
+  @Column({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string;
+
+  @Column({ name: 'case_id', type: 'uuid' })
+  caseId!: string;
+
+  @Column({ type: 'text' })
+  decision!: RecommendationDecision;
+
+  @Column({
+    type: 'numeric',
+    precision: 18,
+    scale: 2,
+    nullable: true,
+    transformer: numericTransformer,
+  })
+  amount!: Decimal | null;
+
+  @Column({ name: 'tenor_months', type: 'int', nullable: true })
+  tenorMonths!: number | null;
+
+  @Column({ name: 'reason_code', type: 'text', nullable: true })
+  reasonCode!: ReasonCode | null;
+
+  @Column({ type: 'text' })
+  rationale!: string;
+
+  @Column({ type: 'boolean' })
+  override!: boolean;
+
+  @Column({
+    name: 'ai_amount',
+    type: 'numeric',
+    precision: 18,
+    scale: 2,
+    nullable: true,
+    transformer: numericTransformer,
+  })
+  aiAmount!: Decimal | null;
+
+  @Column({ name: 'ai_tenor_months', type: 'int', nullable: true })
+  aiTenorMonths!: number | null;
+
+  @Column({ name: 'recommended_by_user_id', type: 'uuid' })
+  recommendedByUserId!: string;
+
+  @Column({ name: 'recommended_by_name', type: 'text' })
+  recommendedByName!: string;
+
+  @Column({ name: 'created_at', type: 'timestamptz', default: () => 'now()' })
+  createdAt!: Date;
 
   @ManyToOne(() => Case, { onDelete: 'CASCADE' })
   @JoinColumn([

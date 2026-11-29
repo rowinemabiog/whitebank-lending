@@ -59,3 +59,53 @@ export async function signedApplicant(
     .toBeLessThan(300);
   return fullName;
 }
+
+export async function referredApplicant(request: APIRequestContext): Promise<string> {
+  const token = await request.post(`${apiUrl}/v1/oauth/token`, {
+    form: {
+      grant_type: 'client_credentials',
+      client_id: channelClient.id,
+      client_secret: channelClient.secret,
+    },
+  });
+  expect(token.status()).toBe(200);
+  const fullName = `Synthetic Referred Applicant ${Date.now()}`;
+  const submitted = await request.post(`${apiUrl}/v1/applications`, {
+    headers: {
+      Authorization: `Bearer ${(await token.json()).access_token}`,
+      'X-Customer-Ref': 'SYN-F2-THIN',
+    },
+    data: {
+      productCode: 'PL',
+      amount: '200000.00',
+      tenorMonths: 36,
+      declaredMonthlyIncome: '56000.00',
+      applicant: { fullName, birthDate: `${new Date().getUTCFullYear() - 27}-01-01` },
+      disbursementAccountRef: 'SYN-ACCT-F2-0001',
+      channel: 'web',
+      consents: [
+        { type: 'credit_check', termsVersion: 'CC-2026.1' },
+        { type: 'data_processing', termsVersion: 'DP-2026.1' },
+        { type: 'terms', termsVersion: 'TC-2026.1' },
+      ],
+    },
+  });
+  expect(submitted.status()).toBe(201);
+  const session = await request.post(`${apiUrl}/v1/auth/sessions`, {
+    data: { username: 'officer' },
+  });
+  const headers = { Authorization: `Bearer ${(await session.json()).token}` };
+  await expect
+    .poll(
+      async () => {
+        const cases = (await (await request.get(`${apiUrl}/v1/cases`, { headers })).json()) as {
+          displayName: string;
+          stage: string;
+        }[];
+        return cases.find((c) => c.displayName === fullName)?.stage;
+      },
+      { timeout: 15_000 },
+    )
+    .toBe('review');
+  return fullName;
+}

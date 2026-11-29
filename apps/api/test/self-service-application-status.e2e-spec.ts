@@ -14,6 +14,7 @@ import { DecisionRecord, RuleSet } from '../src/decisioning/decision.entity';
 import { Application } from '../src/intake/application.entity';
 import { hashToken } from '../src/platform/auth';
 import { ChannelClient } from '../src/platform/channel-client.entity';
+import { StaffUser } from '../src/platform/staff-identity.entity';
 import { LoanProduct, LoanProductRate } from '../src/products/loan-product.entity';
 import { Offer } from '../src/self-service/offer.entity';
 import { Case } from '../src/workflow/case.entity';
@@ -52,6 +53,7 @@ describe('self-service-application-status', () => {
   const http = () => request(app.getHttpServer());
 
   beforeAll(async () => {
+    process.env.IDENTITY_MODE = 'simulated';
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = await configureApp(moduleRef.createNestApplication()).init();
     db = app.get(DataSource);
@@ -67,7 +69,7 @@ describe('self-service-application-status', () => {
       await tx.query('ALTER TABLE "decision_records" ENABLE TRIGGER "decision_records_immutable"');
     });
     await db.getRepository(AmlEscalation).delete(where);
-    for (const entity of [Offer, RuleSet, Application, LoanProduct, Case, ChannelClient])
+    for (const entity of [Offer, RuleSet, Application, LoanProduct, Case, ChannelClient, StaffUser])
       await db.getRepository(entity).delete(where);
     await app.close();
   });
@@ -212,6 +214,41 @@ describe('self-service-application-status', () => {
       nextAction: { code: 'review_offer', label: 'Review your offer' },
       reasons: [],
     });
+  });
+
+  it('A case waiting for an approver still shows being reviewed', async () => {
+    const { tenantId, token } = await tenant();
+    const borrower = { token, customerRef: 'SYN-F2-THIN' };
+    const applicationId = await submit(borrower, {
+      ...applicationBody('200000.00', 36),
+      declaredMonthlyIncome: '56000.00',
+      applicant: { fullName: 'Synthetic Referred Applicant', birthDate: '1999-01-01' },
+    });
+    const c = await waitFor(async () => {
+      const found = await caseStage(tenantId, applicationId);
+      return found?.stage === 'review' ? found : null;
+    });
+    const username = `u-${randomUUID()}`;
+    await db.getRepository(StaffUser).insert({
+      tenantId,
+      username,
+      displayName: 'Synthetic Officer One',
+      title: 'Loan officer',
+      unit: 'Synthetic unit',
+      roles: ['officer'],
+    });
+    const staff = (await http().post('/v1/auth/sessions').send({ username })).body.token as string;
+    const recommended = await http()
+      .post(`/v1/cases/${c.id}/recommendation`)
+      .auth(staff, { type: 'bearer' })
+      .send({ decision: 'counter', amount: '100000.00', tenorMonths: 36, rationale: 'As the AI' });
+    expect(recommended.status).toBe(201);
+    expect((await caseStage(tenantId, applicationId))?.stage).toBe('approval');
+
+    const res = await getStatus(borrower, applicationId);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ applicationId, ...IN_REVIEW });
   });
 
   it('An accepted offer moves the status through to disbursed', async () => {

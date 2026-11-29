@@ -1,18 +1,63 @@
-import { BeforeApplicationShutdown, Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import {
+  BeforeApplicationShutdown,
+  ConflictException,
+  Injectable,
+  Logger,
+  OnModuleInit,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { DataSource, In, Not, type FindOptionsWhere } from 'typeorm';
 import { EventBus, type DomainEvent, type EventName } from '../common/events';
+import { Decimal, formatAmount } from '../common/money';
+import { DecisionsService } from '../decisioning';
+import type { StaffPrincipal } from '../platform';
 import { ProductsService } from '../products';
-import { Case, CaseActivity, CLOSED_STAGES, type CaseChannel, type CaseStage } from './case.entity';
+import {
+  Case,
+  CaseActivity,
+  CaseRecommendation,
+  CLOSED_STAGES,
+  REASON_CODES,
+  type CaseChannel,
+  type CaseStage,
+  type ReasonCode,
+  type RecommendationDecision,
+} from './case.entity';
 
 export const CASE_STATUSES = ['open', 'closed', 'all'] as const;
 export type CaseStatus = (typeof CASE_STATUSES)[number];
 
 export type CaseView = Case & { productName: string };
-export type CaseDetail = CaseView & { activity: CaseActivity[] };
+export type CaseDetail = CaseView & {
+  activity: CaseActivity[];
+  recommendation: CaseRecommendation | null;
+};
+
+export interface RecommendInput {
+  decision: RecommendationDecision;
+  amount?: string;
+  tenorMonths?: number;
+  reasonCode?: ReasonCode;
+  rationale: string;
+}
+
+/** Fixed openings the staff page matches to pick its alert (design decision 11). */
+export const NEEDS_REASON = 'This differs from the AI recommendation';
+export const OUTSIDE_LIMITS = "Outside the product's limits";
+
+const wholePesos = (d: Decimal) => `₱${formatAmount(d).split('.')[0]}`;
+
+const recommendedAction = (r: CaseRecommendation) =>
+  (r.decision === 'decline'
+    ? 'Recommended decline'
+    : `Recommended ${r.decision === 'approve' ? 'approval' : 'counter-offer'} ${wholePesos(r.amount!)} / ${r.tenorMonths} months`) +
+  (r.override ? ` · override: ${REASON_CODES[r.reasonCode!]}` : '');
+
+type EventStage = Exclude<CaseStage, 'submitted' | 'approval'>;
 
 interface Move {
   from: readonly CaseStage[];
-  to: CaseStage;
+  to: EventStage;
 }
 
 const DECISION: Record<DomainEvent<'DecisionMade'>['payload']['outcome'], Move> = {
@@ -21,7 +66,7 @@ const DECISION: Record<DomainEvent<'DecisionMade'>['payload']['outcome'], Move> 
   declined: { from: ['submitted', 'review'], to: 'declined' },
 };
 
-export const CASE_ACTIONS: Record<Exclude<CaseStage, 'submitted'>, string> = {
+export const CASE_ACTIONS: Record<EventStage, string> = {
   offer: 'Approved; offer ready',
   review: 'Referred for review',
   declined: 'Declined',
@@ -53,6 +98,7 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
     private readonly bus: EventBus,
     private readonly db: DataSource,
     private readonly products: ProductsService,
+    private readonly decisions: DecisionsService,
   ) {}
 
   onModuleInit(): void {
@@ -136,12 +182,101 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
         tenantId: c.tenantId,
         caseId: c.id,
         actor: 'System',
-        action: CASE_ACTIONS[to as Exclude<CaseStage, 'submitted'>],
+        action: CASE_ACTIONS[to],
         occurredAt: e.occurredAt,
         stageBefore: c.stage,
         stageAfter: to,
         eventId: e.id,
       });
+    });
+  }
+
+  async recommend(
+    staff: StaffPrincipal,
+    caseId: string,
+    input: RecommendInput,
+  ): Promise<CaseRecommendation | null> {
+    const c = await this.db.getRepository(Case).findOneBy({ tenantId: staff.tenantId, id: caseId });
+    if (!c) return null;
+    const notInReview = (stage: CaseStage) =>
+      new ConflictException(`The case is in ${stage}, not review`);
+    if (c.stage !== 'review') throw notInReview(c.stage);
+
+    const priced = input.decision !== 'decline';
+    const { amount: rawAmount, tenorMonths } = input;
+    if (!priced && (rawAmount != null || tenorMonths != null))
+      throw new UnprocessableEntityException('A decline takes no amount or tenor');
+    if (priced && (rawAmount == null || tenorMonths == null))
+      throw new UnprocessableEntityException(`${input.decision} needs an amount and a tenor`);
+    const amount = priced ? new Decimal(rawAmount!) : null;
+    const tenor = priced ? tenorMonths! : null;
+    if (input.decision === 'approve' && (!amount!.eq(c.amount) || tenor !== c.tenorMonths))
+      throw new UnprocessableEntityException(
+        'An approval must equal the requested amount and tenor; use counter for other terms',
+      );
+    const [p, d] = await Promise.all([
+      this.products.getVersion(c.tenantId, c.productCode, c.productVersion),
+      this.decisions.findByApplication(c.tenantId, c.applicationId),
+    ]);
+    if (!p) throw new Error(`case ${c.id} has no product version`);
+    if (
+      priced &&
+      (amount!.lt(p.minAmount) ||
+        amount!.gt(p.maxAmount) ||
+        tenor! < p.minTenorMonths ||
+        tenor! > p.maxTenorMonths)
+    )
+      throw new UnprocessableEntityException(
+        `${OUTSIDE_LIMITS}: ${formatAmount(p.minAmount)} to ${formatAmount(p.maxAmount)} over ${p.minTenorMonths} to ${p.maxTenorMonths} months`,
+      );
+    const aiAmount = d?.recommendedAmount ?? null;
+    const aiTenorMonths = d?.recommendedTenorMonths ?? null;
+    const override = priced
+      ? !aiAmount || !amount!.eq(aiAmount) || tenor !== aiTenorMonths
+      : !!aiAmount;
+    if (override && !input.reasonCode)
+      throw new UnprocessableEntityException(`${NEEDS_REASON}; choose a reason code`);
+
+    return this.db.transaction(async (tx) => {
+      const locked = await tx.findOne(Case, {
+        where: { tenantId: c.tenantId, id: c.id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (locked!.stage !== 'review') throw notInReview(locked!.stage);
+      const now = new Date();
+      const rec = await tx.save(
+        tx.create(CaseRecommendation, {
+          tenantId: c.tenantId,
+          caseId: c.id,
+          decision: input.decision,
+          amount,
+          tenorMonths: tenor,
+          reasonCode: input.reasonCode ?? null,
+          rationale: input.rationale,
+          override,
+          aiAmount,
+          aiTenorMonths,
+          recommendedByUserId: staff.userId,
+          recommendedByName: staff.displayName,
+          createdAt: now,
+        }),
+      );
+      await tx.update(
+        Case,
+        { id: c.id, tenantId: c.tenantId },
+        { stage: 'approval', updatedAt: now },
+      );
+      await tx.insert(CaseActivity, {
+        tenantId: c.tenantId,
+        caseId: c.id,
+        actor: staff.displayName,
+        action: recommendedAction(rec),
+        occurredAt: now,
+        stageBefore: 'review',
+        stageAfter: 'approval',
+        eventId: null,
+      });
+      return rec;
     });
   }
 
@@ -180,14 +315,18 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
   async get(tenantId: string, id: string): Promise<CaseDetail | null> {
     const c = await this.db.getRepository(Case).findOneBy({ tenantId, id });
     if (!c) return null;
-    const [activity, name] = await Promise.all([
+    const [activity, recommendation, name] = await Promise.all([
       this.db.getRepository(CaseActivity).find({
         where: { tenantId, caseId: id },
         order: { occurredAt: 'ASC', id: 'ASC' },
       }),
+      this.db.getRepository(CaseRecommendation).findOne({
+        where: { tenantId, caseId: id },
+        order: { createdAt: 'DESC', id: 'DESC' },
+      }),
       this.productName(tenantId),
     ]);
-    return { ...c, productName: name(c.productCode), activity };
+    return { ...c, productName: name(c.productCode), activity, recommendation };
   }
 
   // ponytail: latest version's name; getVersion per case if names start changing between versions.

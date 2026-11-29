@@ -1,14 +1,27 @@
-import { Controller, Get, NotFoundException, Param, ParseUUIDPipe, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  NotFoundException,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiProperty,
   ApiPropertyOptional,
   ApiTags,
+  ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
-import { IsIn, IsOptional } from 'class-validator';
-import { formatMoney, formatRateKeepingPrecision } from '../common/money';
+import { IsIn, IsInt, IsOptional, IsString, Length, Matches, Min } from 'class-validator';
+import { formatMoney, formatRateKeepingPrecision, IsMoney } from '../common/money';
 import {
   CHECK_CATEGORIES,
   DecisionsService,
@@ -26,7 +39,16 @@ import {
 import { CONSENT_TYPES, IntakeService, type ApplicationRecord, type ConsentType } from '../intake';
 import type { ProviderMode } from '../integration-hub';
 import { CurrentStaff, Roles, type StaffPrincipal } from '../platform';
-import { CASE_STAGES, type CaseChannel, type CaseStage } from './case.entity';
+import {
+  CASE_STAGES,
+  REASON_CODE_KEYS,
+  RECOMMENDATION_DECISIONS,
+  type CaseChannel,
+  type CaseRecommendation,
+  type CaseStage,
+  type ReasonCode,
+  type RecommendationDecision,
+} from './case.entity';
 import { CASE_STATUSES, CasesService, type CaseStatus, type CaseView } from './cases.service';
 
 const CHANNELS = [
@@ -191,6 +213,14 @@ export class CaseTermsDto {
   annualRate!: string;
 }
 
+export class CaseBandsDto {
+  @ApiProperty({ type: 'integer', example: 600, description: 'Scores below this decline' })
+  declineBelow!: number;
+
+  @ApiProperty({ type: 'integer', example: 700, description: 'Scores from this approve' })
+  approveFrom!: number;
+}
+
 export class CaseCheckDto {
   @ApiProperty({ enum: CHECK_CATEGORIES })
   category!: CheckCategory;
@@ -248,6 +278,13 @@ export class CaseDecisionDto {
   })
   probabilityOfDefault!: string | null;
 
+  @ApiProperty({
+    type: CaseBandsDto,
+    nullable: true,
+    description: "The rule set version's score bands; null without a rule set",
+  })
+  bands!: CaseBandsDto | null;
+
   @ApiProperty({ type: [CaseRuleResultDto] })
   ruleResults!: CaseRuleResultDto[];
 
@@ -260,11 +297,104 @@ export class CaseDecisionDto {
   @ApiProperty({ type: [String], example: [] })
   borrowerReasonCodes!: string[];
 
-  @ApiProperty({ type: CaseTermsDto, nullable: true, description: 'Null unless approved' })
+  @ApiProperty({
+    type: CaseTermsDto,
+    nullable: true,
+    description: 'The AI terms (an approval or a referral); null when declined or not priced',
+  })
   recommendedTerms!: CaseTermsDto | null;
 
   @ApiProperty({ type: [CaseCheckDto], description: 'One per check category' })
   checks!: CaseCheckDto[];
+}
+
+export class RecommendCaseDto {
+  @ApiProperty({ enum: RECOMMENDATION_DECISIONS, example: 'counter' })
+  @IsIn(RECOMMENDATION_DECISIONS)
+  decision!: RecommendationDecision;
+
+  @ApiPropertyOptional({
+    example: '120000.00',
+    description: 'A decimal string; required for approve and counter, refused for decline',
+  })
+  @IsOptional()
+  @IsMoney()
+  amount?: string;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    example: 36,
+    minimum: 1,
+    description: 'Required for approve and counter, refused for decline',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  tenorMonths?: number;
+
+  @ApiPropertyOptional({
+    enum: REASON_CODE_KEYS,
+    description: 'Required when the recommendation differs from the AI terms',
+  })
+  @IsOptional()
+  @IsIn(REASON_CODE_KEYS)
+  reasonCode?: ReasonCode;
+
+  @ApiProperty({
+    example: 'Statements confirm salary of 54,800.00.',
+    minLength: 1,
+    maxLength: 2000,
+  })
+  @IsString()
+  @Length(1, 2000)
+  @Matches(/\S/, { message: 'rationale must not be blank' })
+  rationale!: string;
+}
+
+export class CaseAiTermsDto {
+  @ApiProperty({ example: '100000.00', description: 'A decimal string' })
+  amount!: string;
+
+  @ApiProperty({ type: 'integer', example: 36 })
+  tenorMonths!: number;
+}
+
+export class CaseRecommendationDto {
+  @ApiProperty({ enum: RECOMMENDATION_DECISIONS })
+  decision!: RecommendationDecision;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '120000.00',
+    description: 'Null for decline',
+  })
+  amount!: string | null;
+
+  @ApiProperty({ type: 'integer', nullable: true, example: 36, description: 'Null for decline' })
+  tenorMonths!: number | null;
+
+  @ApiProperty({ enum: REASON_CODE_KEYS, nullable: true })
+  reasonCode!: ReasonCode | null;
+
+  @ApiProperty({ description: 'True when it differs from the AI terms (LND-AIS-011)' })
+  override!: boolean;
+
+  @ApiProperty({
+    type: CaseAiTermsDto,
+    nullable: true,
+    description: 'The AI terms it was compared against; null when there were none',
+  })
+  aiTerms!: CaseAiTermsDto | null;
+
+  @ApiProperty()
+  rationale!: string;
+
+  @ApiProperty({ example: 'Paolo Tan', description: "The recommending officer's display name" })
+  recommendedBy!: string;
+
+  @ApiProperty({ format: 'date-time' })
+  recommendedAt!: Date;
 }
 
 export class CaseDetailDto extends CaseDto {
@@ -280,6 +410,13 @@ export class CaseDetailDto extends CaseDto {
 
   @ApiProperty({ type: CaseDecisionDto, nullable: true, description: 'Null until decided' })
   decision!: CaseDecisionDto | null;
+
+  @ApiProperty({
+    type: CaseRecommendationDto,
+    nullable: true,
+    description: 'The latest recommendation; null when none',
+  })
+  recommendation!: CaseRecommendationDto | null;
 }
 
 const toDto = (c: CaseView): CaseDto => ({
@@ -295,6 +432,18 @@ const toDto = (c: CaseView): CaseDto => ({
   stage: c.stage,
   submittedAt: c.submittedAt,
   updatedAt: c.updatedAt,
+});
+
+const toRecommendation = (r: CaseRecommendation): CaseRecommendationDto => ({
+  decision: r.decision,
+  amount: r.amount && formatMoney(r.amount),
+  tenorMonths: r.tenorMonths,
+  reasonCode: r.reasonCode,
+  override: r.override,
+  aiTerms: r.aiAmount && { amount: formatMoney(r.aiAmount), tenorMonths: r.aiTenorMonths! },
+  rationale: r.rationale,
+  recommendedBy: r.recommendedByName,
+  recommendedAt: r.createdAt,
 });
 
 const CHECK_RESULT: Record<CheckCategory, (f: Facts) => string> = {
@@ -334,7 +483,7 @@ const toApplication = (a: ApplicationRecord): CaseApplicationDto => ({
   })),
 });
 
-const toDecision = (d: DecisionRecord): CaseDecisionDto => ({
+const toDecision = (d: DecisionRecord, bands: CaseBandsDto | null): CaseDecisionDto => ({
   outcome: d.outcome,
   rulesOutcome: d.rulesOutcome,
   decidedAt: d.decidedAt,
@@ -343,6 +492,7 @@ const toDecision = (d: DecisionRecord): CaseDecisionDto => ({
   score: d.score,
   grade: d.grade,
   probabilityOfDefault: d.probabilityOfDefault?.toFixed(3) ?? null,
+  bands,
   ruleResults: d.ruleResults.map(({ id, kind, result, value }) => ({ id, kind, result, value })),
   triggers: d.triggers.map(({ code, detail }) => ({ code, detail })),
   scoreReasons: d.scoreReasons.map(({ code, direction, staffText }) => ({
@@ -393,6 +543,9 @@ export class CasesController {
       this.intake.get(staff.tenantId, c.applicationId),
       this.decisions.findByApplication(staff.tenantId, c.applicationId),
     ]);
+    const bands =
+      decision &&
+      (await this.decisions.bands(staff.tenantId, decision.productCode, decision.ruleSetVersion));
     return {
       ...toDto(c),
       activity: c.activity.map(({ actor, action, occurredAt, stageBefore, stageAfter }) => ({
@@ -403,7 +556,29 @@ export class CasesController {
         stageAfter,
       })),
       application: application && toApplication(application),
-      decision: decision && toDecision(decision),
+      decision: decision && toDecision(decision, bands),
+      recommendation: c.recommendation && toRecommendation(c.recommendation),
     };
+  }
+
+  @Post(':id/recommendation')
+  @Roles('officer')
+  @ApiCreatedResponse({ type: CaseRecommendationDto })
+  @ApiBadRequestResponse({ description: 'id is not a UUID, or the body is malformed' })
+  @ApiForbiddenResponse({ description: 'Only officers recommend' })
+  @ApiNotFoundResponse({ description: 'The tenant has no case with this id' })
+  @ApiConflictResponse({ description: 'The case is not in review' })
+  @ApiUnprocessableEntityResponse({
+    description:
+      "Terms missing or not allowed for the decision, an approval that is not the requested terms, terms outside the product's limits, or an override without a reason code",
+  })
+  async recommend(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: RecommendCaseDto,
+    @CurrentStaff() staff: StaffPrincipal,
+  ): Promise<CaseRecommendationDto> {
+    const r = await this.cases.recommend(staff, id, body);
+    if (!r) throw new NotFoundException('Case not found');
+    return toRecommendation(r);
   }
 }

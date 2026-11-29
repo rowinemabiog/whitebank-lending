@@ -2,11 +2,13 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Card } from '@/components/card';
 import { PageHeader } from '@/components/page-header';
+import { RecommendDialog } from '@/components/recommend-dialog';
 import { StagePill } from '@/components/stage-pill';
 import { authed } from '@/lib/api';
 import type { components } from '@/lib/api-types';
 import { CHANNELS, peso, when } from '@/lib/format';
-import { requireRoute } from '@/lib/session';
+import { REASONS } from '@/lib/recommendation';
+import { getMe, requireRoute } from '@/lib/session';
 
 type Schemas = components['schemas'];
 type Case = Schemas['CaseDetailDto'];
@@ -27,6 +29,7 @@ const STAGES = [
 const STAGE_INDEX: Record<Exclude<Case['stage'], 'declined'>, number> = {
   submitted: 0,
   review: 2,
+  approval: 3,
   offer: 4,
   documentation: 5,
   booking: 6,
@@ -91,6 +94,11 @@ const GRADES: Record<string, string> = {
   E: 'bg-red-700',
 };
 
+// The cold-start-v1 score range, as the prototype's scale draws it.
+const SCALE = { min: 450, max: 820 };
+const onScale = (score: number) =>
+  `${Math.min(100, Math.max(0, ((score - SCALE.min) / (SCALE.max - SCALE.min)) * 100))}%`;
+
 // A ratio, not money (design 12); Intl formats the decimal string exactly.
 const percent = new Intl.NumberFormat('en-PH', { style: 'percent', maximumFractionDigits: 2 });
 
@@ -99,7 +107,7 @@ const failedKnockouts = (d: Decision) =>
 
 export default async function CaseView({ params }: PageProps<'/case/[id]'>) {
   await requireRoute('apps');
-  const { id } = await params;
+  const [{ id }, { roles }] = await Promise.all([params, getMe()]);
   const api = await authed();
   const path = { params: { path: { id } } };
   const [{ data: c, response }, docs] = await Promise.all([
@@ -138,6 +146,7 @@ export default async function CaseView({ params }: PageProps<'/case/[id]'>) {
           {d && <Checks d={d} />}
         </div>
         <div className="grid min-w-0 gap-3.5">
+          <NextAction c={c} officer={roles.includes('officer')} />
           <DocumentsCard docs={docs.data} />
           <Card title="Activity history">
             <ul>
@@ -155,6 +164,42 @@ export default async function CaseView({ params }: PageProps<'/case/[id]'>) {
         </div>
       </div>
     </>
+  );
+}
+
+function NextAction({ c, officer }: { c: Case; officer: boolean }) {
+  const r = c.recommendation;
+  return (
+    <Card title="Next action">
+      {c.stage === 'review' && officer ? (
+        <>
+          <p className="mb-2.5 text-[13px] text-muted">
+            Review the evidence, then request more information or send a recommendation to an
+            approver.
+          </p>
+          <RecommendDialog
+            caseId={c.id}
+            requested={{ amount: c.amount, tenorMonths: c.tenorMonths }}
+            ai={c.decision?.recommendedTerms ?? null}
+          />
+        </>
+      ) : c.stage === 'approval' && r ? (
+        <div className="rounded-md border border-border bg-slate-050 px-3 py-2.5 text-[13px]">
+          <b className="text-text-strong">
+            {r.recommendedBy} recommends{' '}
+            {r.decision === 'decline'
+              ? 'decline'
+              : `${r.decision === 'counter' ? 'a counter-offer of' : 'approval of'} ${peso(r.amount!)} over ${r.tenorMonths} months`}
+          </b>
+          {r.override && r.reasonCode && (
+            <span className="block">Override reason: {REASONS[r.reasonCode]}</span>
+          )}
+          <span className="block whitespace-pre-line text-muted">{r.rationale}</span>
+        </div>
+      ) : (
+        <p className="text-[13px] text-muted">No action for your role at this stage.</p>
+      )}
+    </Card>
   );
 }
 
@@ -271,6 +316,13 @@ function Summary({ c }: { c: Case }) {
         >
           {d.grade}
         </span>
+        {d.bands && (
+          <ScoreScale
+            score={d.score}
+            bands={d.bands}
+            ruleSet={`${c.productCode} v${d.ruleSetVersion}`}
+          />
+        )}
         <dl className="ml-auto grid grid-cols-[auto_auto] gap-x-4 gap-y-1 text-[12.5px]">
           <dt className="text-muted">Prob. of default</dt>
           <dd>{d.probabilityOfDefault && percent.format(d.probabilityOfDefault as `${number}`)}</dd>
@@ -306,6 +358,40 @@ function Summary({ c }: { c: Case }) {
         </p>
       )}
     </>
+  );
+}
+
+function ScoreScale({
+  score,
+  bands: { declineBelow, approveFrom },
+  ruleSet,
+}: {
+  score: number;
+  bands: Schemas['CaseBandsDto'];
+  ruleSet: string;
+}) {
+  const [d, a] = [onScale(declineBelow), onScale(approveFrom)];
+  return (
+    <div className="min-w-[140px] flex-1">
+      <div
+        role="img"
+        aria-label={`Score ${score} on the rule set's bands`}
+        className="relative mt-1.5 mb-0.5 h-2.5 rounded-full"
+        style={{
+          background: `linear-gradient(90deg, var(--color-red-100) 0 ${d}, var(--color-gold-100) ${d} ${a}, var(--color-green-100) ${a} 100%)`,
+        }}
+      >
+        <i
+          className="absolute -top-1 h-[18px] w-[3px] rounded-[2px] bg-ink-800"
+          style={{ left: onScale(score) }}
+        />
+      </div>
+      <small className="text-[11.5px] text-muted">
+        Bands from rule set {ruleSet}: decline below {declineBelow}
+        {approveFrom > declineBelow && ` · refer ${declineBelow}–${approveFrom - 1}`} · approve{' '}
+        {approveFrom}+
+      </small>
+    </div>
   );
 }
 
