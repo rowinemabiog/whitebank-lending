@@ -134,6 +134,22 @@ const DECIDED_PERSONAS: [
     }),
   ],
   [
+    'F2',
+    'SYN-F2-THIN',
+    ['review', 'approval'],
+    () => ({
+      productCode: 'PL',
+      amount: money('200000.00'),
+      tenorMonths: 36,
+      declaredMonthlyIncome: money('56000.00'),
+      fullName: 'Synthetic Applicant Two',
+      birthDate: bornYearsAgo(27),
+      disbursementAccountRef: 'SYN-ACCT-F2-0001',
+      channel: 'web',
+      consents,
+    }),
+  ],
+  [
     F1_SIGNED,
     'SYN-F1-PRIME',
     ['offer', 'documentation', 'booking'],
@@ -156,7 +172,11 @@ async function seedDecidedCases(db: DataSource) {
   // Raw rows seeded before the decided personas existed.
   await db.query(`DELETE FROM "cases" WHERE "tenant_id" = $1 AND "application_id" = ANY($2)`, [
     PHASE1_TENANT,
-    ['00000000-0000-4000-8000-00000000c003', '00000000-0000-4000-8000-00000000c004'],
+    [
+      '00000000-0000-4000-8000-00000000c002',
+      '00000000-0000-4000-8000-00000000c003',
+      '00000000-0000-4000-8000-00000000c004',
+    ],
   ]);
   // Not AppModule: its connection is DATABASE_URL, and the caller may seed another database.
   const app = await NestFactory.createApplicationContext(
@@ -249,15 +269,6 @@ const DEMO_CASES = [
     ['submitted'],
   ],
   [
-    'c002',
-    'Synthetic Applicant Two',
-    '200000.00',
-    36,
-    'web',
-    '2026-11-25T08:40:00+08:00',
-    ['submitted', 'review'],
-  ],
-  [
     'c005',
     'Synthetic Applicant Five',
     '120000.00',
@@ -295,7 +306,7 @@ async function seedCase(
       [
         PHASE1_TENANT,
         row.id,
-        i === 0 ? submittedAction(channel) : CASE_ACTIONS[stage as Exclude<CaseStage, 'submitted'>],
+        i === 0 ? submittedAction(channel) : CASE_ACTIONS[stage as keyof typeof CASE_ACTIONS],
         submittedAt,
         i,
         stages[i - 1] ?? null,

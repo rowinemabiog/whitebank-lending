@@ -28,6 +28,7 @@ export default defineConfig({
       url: `${apiUrl}/v1/health`,
       env: {
         IDENTITY_MODE: 'simulated',
+        THROTTLE_LIMIT: '10000',
         PORT: String(apiPort),
         CHANNEL_CLIENT_TENANT_ID: channelClient.tenantId,
         CHANNEL_CLIENT_ID: channelClient.id,

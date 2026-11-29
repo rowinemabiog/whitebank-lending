@@ -638,6 +638,72 @@
         ]
       }
     },
+    "/v1/cases/{id}/recommendation": {
+      "post": {
+        "operationId": "CasesController_recommend_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecommendCaseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseRecommendationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "id is not a UUID, or the body is malformed"
+          },
+          "401": {
+            "description": "Missing, invalid, expired or signed-out token"
+          },
+          "403": {
+            "description": "Only officers recommend\n\nThe signed-in user holds no role this route allows"
+          },
+          "404": {
+            "description": "The tenant has no case with this id"
+          },
+          "409": {
+            "description": "The case is not in review"
+          },
+          "422": {
+            "description": "Terms missing or not allowed for the decision, an approval that is not the requested terms, terms outside the product's limits, or an override without a reason code"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "cases"
+        ]
+      }
+    },
     "/v1/applications/{id}/offer": {
       "get": {
         "operationId": "OffersController_get_v1",
@@ -2043,6 +2109,7 @@
             "enum": [
               "submitted",
               "review",
+              "approval",
               "offer",
               "declined",
               "documentation",
@@ -2096,6 +2163,7 @@
             "enum": [
               "submitted",
               "review",
+              "approval",
               "offer",
               "declined",
               "documentation",
@@ -2111,6 +2179,7 @@
             "enum": [
               "submitted",
               "review",
+              "approval",
               "offer",
               "declined",
               "documentation",
@@ -2430,7 +2499,7 @@
           },
           "recommendedTerms": {
             "nullable": true,
-            "description": "Null unless approved",
+            "description": "The AI terms (an approval or a referral); null when declined or not priced",
             "type": "object",
             "allOf": [
               {
@@ -2461,6 +2530,98 @@
           "borrowerReasonCodes",
           "recommendedTerms",
           "checks"
+        ]
+      },
+      "CaseAiTermsDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "string",
+            "example": "100000.00",
+            "description": "A decimal string"
+          },
+          "tenorMonths": {
+            "type": "integer",
+            "example": 36
+          }
+        },
+        "required": [
+          "amount",
+          "tenorMonths"
+        ]
+      },
+      "CaseRecommendationDto": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "counter",
+              "decline"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "nullable": true,
+            "example": "120000.00",
+            "description": "Null for decline"
+          },
+          "tenorMonths": {
+            "type": "integer",
+            "nullable": true,
+            "example": 36,
+            "description": "Null for decline"
+          },
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "VERIFIED_INCOME",
+              "DEPOSIT_RELATIONSHIP",
+              "ADDITIONAL_DOCUMENTS",
+              "COLLATERAL_OR_GUARANTOR",
+              "POLICY_EXCEPTION",
+              "HIGHER_RISK"
+            ],
+            "nullable": true
+          },
+          "override": {
+            "type": "boolean",
+            "description": "True when it differs from the AI terms (LND-AIS-011)"
+          },
+          "aiTerms": {
+            "nullable": true,
+            "description": "The AI terms it was compared against; null when there were none",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CaseAiTermsDto"
+              }
+            ]
+          },
+          "rationale": {
+            "type": "string"
+          },
+          "recommendedBy": {
+            "type": "string",
+            "example": "Paolo Tan",
+            "description": "The recommending officer's display name"
+          },
+          "recommendedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision",
+          "amount",
+          "tenorMonths",
+          "reasonCode",
+          "override",
+          "aiTerms",
+          "rationale",
+          "recommendedBy",
+          "recommendedAt"
         ]
       },
       "CaseDetailDto": {
@@ -2516,6 +2677,7 @@
             "enum": [
               "submitted",
               "review",
+              "approval",
               "offer",
               "declined",
               "documentation",
@@ -2559,6 +2721,16 @@
                 "$ref": "#/components/schemas/CaseDecisionDto"
               }
             ]
+          },
+          "recommendation": {
+            "nullable": true,
+            "description": "The latest recommendation; null when none",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CaseRecommendationDto"
+              }
+            ]
           }
         },
         "required": [
@@ -2576,7 +2748,55 @@
           "updatedAt",
           "activity",
           "application",
-          "decision"
+          "decision",
+          "recommendation"
+        ]
+      },
+      "RecommendCaseDto": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "counter",
+              "decline"
+            ],
+            "example": "counter"
+          },
+          "amount": {
+            "type": "string",
+            "example": "120000.00",
+            "description": "A decimal string; required for approve and counter, refused for decline"
+          },
+          "tenorMonths": {
+            "type": "integer",
+            "example": 36,
+            "minimum": 1,
+            "description": "Required for approve and counter, refused for decline"
+          },
+          "reasonCode": {
+            "type": "string",
+            "enum": [
+              "VERIFIED_INCOME",
+              "DEPOSIT_RELATIONSHIP",
+              "ADDITIONAL_DOCUMENTS",
+              "COLLATERAL_OR_GUARANTOR",
+              "POLICY_EXCEPTION",
+              "HIGHER_RISK"
+            ],
+            "description": "Required when the recommendation differs from the AI terms"
+          },
+          "rationale": {
+            "type": "string",
+            "example": "Statements confirm salary of 54,800.00.",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "decision",
+          "rationale"
         ]
       },
       "OfferAcceptanceDto": {

@@ -42,6 +42,7 @@ const STAGE_UNTIL_CASE_CREATED: CaseStage = 'submitted';
 const STAGES: Record<CaseStage, StageView> = {
   submitted: IN_REVIEW,
   review: IN_REVIEW,
+  approval: IN_REVIEW,
   offer: {
     stage: 'offer_ready',
     message: 'Your loan offer is ready.',

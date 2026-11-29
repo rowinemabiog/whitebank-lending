@@ -18,7 +18,7 @@
 
 ## Decisions
 
-1. **The decision record stores the AI terms for a referral too.** In the pipeline, terms are computed when `ev.outcome !== 'declined'` and `score?.recommended` is set. The record stores them, and `DecisionMade.recommendedTerms` stays `outcome === 'approved' ? terms : null`. Why: the AI recommendation sits in the immutable decision record next to the score it came from, so a reviewer or model monitoring sees exactly what the officer was compared against (`LND-AIS-011`). Keeping the event unchanged means self-service makes no offer for a referral, and `platform-domain-events` stays as it is. A shadow-mode referral whose rules said `approved` now also keeps its terms, which is correct: those are the AI terms.
+1. **The decision record stores the AI terms for a referral too.** In the pipeline, terms are computed when `ev.outcome !== 'declined'` and `score?.recommended` is set. The record stores them, and `DecisionMade.recommendedTerms` stays `outcome === 'approved' ? terms : null`. Why: the AI recommendation sits in the immutable decision record next to the score it came from, so a reviewer or model monitoring sees exactly what the officer was compared against (`LND-AIS-011`). Keeping the event unchanged means self-service makes no offer for a referral, and `platform-domain-events` stays as it is. A shadow-mode referral whose rules said `approved` now also keeps its terms, which is correct: those are the AI terms. When the product version has no rate for the grade, a referral stores no AI terms; only an approval still fails.
 2. **No AI terms counts as an AI decline.** With grade D or E, or no score (outage, no rule set, missing data), any `approve` or `counter` is an override and a `decline` is not. Why: the prototype's `differs` rule treats a decline and "no terms" alike, and an officer approving a case the model would not price should have to justify it.
 3. **What each decision means:**
    - `approve`: amount and tenor are required and must equal the case's requested amount and tenor (422 otherwise).
@@ -27,18 +27,20 @@
 
    Override = (`decline` and AI terms exist) or (`approve`/`counter` and (no AI terms, or amount ≠ AI amount, or tenor ≠ AI tenor)). Amounts compare as `Decimal`.
    Why: #58's approver needs unambiguous terms, and "approve" has to mean the borrower's own request.
+
 4. **Order of checks** in `POST /v1/cases/{id}/recommendation`:
    - role guard (`officer`, else 403)
    - `ParseUUIDPipe` and DTO shape (400)
-   - in one transaction, the case row under `pessimistic_write` for the tenant (none → 404)
+   - the tenant's case (none → 404)
    - stage ≠ `review` → 409
-   - decision/terms presence → 422
+   - decision/terms presence (a `null` counts as absent) → 422
    - `approve` equal to the requested terms → 422
-   - `counter` within product limits → 422
+   - the product version and decision record read, then `approve`/`counter` within product limits → 422
    - override without a reason code → 422
-   - insert the recommendation, update the stage, insert the activity, commit, 201
+   - in one transaction: the case row under `pessimistic_write`, stage re-checked (≠ `review` → 409), insert the recommendation, update the stage, insert the activity, commit, 201
 
-   Why: the lock makes two concurrent recommendations serialize, so the second sees `approval` and gets 409. Validation runs inside the lock so nothing is written on a 422.
+   Why: the lock makes two concurrent recommendations serialize, so the second sees `approval` and gets 409. Every check uses data that never changes on the case (requested terms, pinned product version, decision record), so it runs before the lock. Nothing is written on a 422, and the transaction holds one connection and the lock only for the writes.
+
 5. **Reason codes are a fixed enum of six**, with codes in the API and labels in workflow, for the history text and the staff page:
    - `VERIFIED_INCOME`: Verified income supports a higher amount
    - `DEPOSIT_RELATIONSHIP`: Strong deposit relationship with the bank
@@ -48,6 +50,7 @@
    - `HIGHER_RISK`: Risk higher than score suggests
 
    A code sent with a recommendation that is not an override is accepted and stored, with `override = false`. Why: the prototype's `REASON_CODES`. The prototype names the tenant ("Kalinaw"); the label is made tenant-neutral. A fixed list is enough until a tenant configures its own.
+
 6. **The rationale is required on every recommendation**: `@IsString() @Length(1, 2000)`, trimmed-empty refused with `@Matches(/\S/)`. Why: PRD 7.4 requires a free-text rationale with an override, and the issue lists it as a field. Requiring it always keeps the rule simple, and the approver reads it either way.
 7. **New table `case_recommendations`**, several rows per case (#58's return lets the officer recommend again):
    - Columns: `id uuid`, `tenant_id`, `case_id`, `decision text CHECK IN ('approve','counter','decline')`, `amount numeric(18,2) NULL`, `tenor_months int NULL`, `reason_code text NULL CHECK IN (…six…)`, `rationale text`, `override boolean`, `ai_amount numeric(18,2) NULL`, `ai_tenor_months int NULL`, `recommended_by_user_id uuid`, `recommended_by_name text`, `created_at timestamptz DEFAULT now()`.
@@ -55,22 +58,25 @@
    - Case detail returns the latest row by `created_at, id`.
 
    Why: one row per act keeps the full trail for `LND-AIS-011` monitoring, and the AI snapshot makes each override readable on its own. No domain event: #58 reads it inside `workflow`.
+
 8. **History entry.** The actor is `staff.displayName` and the action is `Recommended approval ₱200,000 / 36 months`, `Recommended counter-offer ₱120,000 / 36 months` or `Recommended decline`, plus ` · override: <label>` for an override. The time is the transaction's `new Date()`, the stage moves from `review` to `approval`, and `event_id` is null. The rationale never goes into the history. Whole pesos are formatted with `Intl.NumberFormat('en-PH')` on the integer part. Why: matches the prototype's log line. Free text may hold personal data, so it stays on the recommendation row, which the API shows only to the applications roles.
 9. **The `approval` stage** joins `CASE_STAGES` after `review`. The migration recreates `CHK_cases_stage`, `CHK_case_activity_stage_before` and `CHK_case_activity_stage_after`. `CASE_ACTIONS` is keyed by event transitions, so `approval` gets no entry there: its action text comes from decision 8 and `CASE_ACTIONS` is typed to exclude it. No event's `from` list includes `approval`. The `StagePill` label is "Approval" with the warning tone, and the case page maps `approval: 3` in `STAGE_INDEX`. Why: the PRD lists approval as a stage (`LND-WF-001`), and the prototype moves the case to Approval.
 10. **Case detail** adds `recommendation: CaseRecommendationDto | null` with `decision`, `amount`, `tenorMonths`, `reasonCode`, `override`, `aiTerms { amount, tenorMonths } | null`, `rationale`, `recommendedBy` (display name) and `recommendedAt`. The POST answers 201 with the same DTO. The `CaseDecisionDto.recommendedTerms` description becomes "The AI terms; null when declined or not priced". Why: additive (ADR-0004), and one DTO serves the screen and #58.
 11. **The staff case screen:**
-    - `getMe().roles` includes `officer` and the stage is `review` → a "Recommend a decision" card in the left column, above "Decision summary". It shows the line "AI recommendation: approve ₱100,000 over 36 months. A different recommendation needs a reason code." (or "No AI terms: any approval or counter-offer needs a reason code."), then a form: a Recommendation select (Counter-offer, Approve as requested, Decline), Amount (₱) (number, step 1000, defaulting to the AI amount or else the requested amount), Tenor (months) (defaulting to the requested tenor), a Reason code select ("Select a reason" plus the six labels), a Rationale textarea, and a "Send to approver" button.
+    - `getMe().roles` includes `officer` and the stage is `review` → a "Recommend a decision" card in the left column, above "Decision summary". It shows the line "AI recommendation: approve ₱100,000 over 36 months. A different recommendation needs a reason code." (or "No AI terms: any approval or counter-offer needs a reason code."), then a form: a Recommendation select (Counter-offer, Approve as requested, Decline), Amount (₱) (number, whole pesos with step 1, defaulting to the AI amount or else the requested amount), Tenor (months) (defaulting to the requested tenor), a Reason code select ("Select a reason" plus the six labels), a Rationale textarea, and a "Send to approver" button.
     - The server action posts the form. The amount is sent as `${whole}.00`, and for `approve` the requested terms are sent; for `decline` no terms are sent. It then calls `redirect('/case/<id>?error=<code>')` on failure or `redirect('/case/<id>')` on success.
     - Error codes: `reason` (422 whose detail mentions the reason code: "This differs from the AI recommendation. Choose a reason code."), `limits` (422 limits: "Amount or tenor is outside the product's limits."), `invalid` (any other 422 or a 400: "Check the recommendation and try again."), `stale` (409 or 404: "This case is no longer in review."). Any other status throws. The alert uses `role="alert"`.
     - Stage `approval` with a recommendation → a read-only "Recommendation" card: decision, terms, "Override: <label>" or "Matches the AI recommendation", the rationale, and "by <name> · <time>".
     - No form for other roles or stages. The F6 "no buttons" Scenario still holds.
 
     To tell 422s apart, the service uses problem `detail` texts that start with fixed phrases, and the page matches `detail.startsWith('This differs')` and `'Outside the product'`. Why: server components only, as on the booking page, with no client state.
+
 12. **Demo seed:** `Synthetic Applicant Two` becomes a `DECIDED_PERSONAS` entry: `SYN-F2-THIN`, ₱200,000 / 36 months, declared ₱56,000, aged 27, web, no CIF, waiting for stage `review` or `approval` (so a re-seed after a demo recommendation does not fail). The raw row `…c002` is removed from `DEMO_CASES` and added to the `DELETE` of raw rows, which F1 and F6 did the same way. The seed keeps six cases, and the `workflow-case-tracking` Scenarios stay unchanged. Why: the same applicant, amount, tenor and channel as before, now backed by a real decision.
 13. **Tests never recommend on a seeded case.** API e2e tests create random tenants with product, rule set and staff, as in the other workflow suites, and submit `SYN-F2-THIN`, `SYN-OUTAGE` or `SYN-F1-PRIME` through `IntakeService` or the channel API. Playwright submits `SYN-F2-THIN` (₱200,000 / 36, declared ₱56,000, birth date 27 years ago) through the channel API with the name `Synthetic Referred Applicant <timestamp>`, using a new `referredApplicant(request)` helper in `apps/staff/e2e/applicants.ts`. The 403 Scenario uses seeded Two because it changes nothing. Why: Jest and Playwright share the worktree database.
 14. **Stacked on #55.** This branch is built on #55's PR head (`feat/55-simulated-bank-statement-analysis-adapter` at `32f9382`) for `SYN-F2-THIN`. Both changes modify `decisioning-decision-pipeline`: #55 the referral-trigger requirement, #56 "Referrals carry no borrower reasons or terms" and "Reproducible decision record". They are different requirements, so archiving one after the other applies cleanly. After #55 merges: `git rebase --onto origin/main 32f9382` (or the PR's final head if it moves), re-run the checks, then push and open the PR. Why: the user chose to stack over waiting. It is a deliberate exception to "two open changes never touch the same capability", and it goes in the PR body.
 15. **The borrower sees `in_review` while a case is in `approval`.** `application-status.service.ts` `STAGES` gets `approval: IN_REVIEW`, and the `self-service-application-status` requirement "Status while reviewed or offered" lists `approval` next to `submitted` and `review`. Why: from the borrower's side the case is still in human review. The approver's decision becomes visible as `offer_ready` when #58 makes the offer. A separate "awaiting approval" status would expose an internal stage, which that spec forbids.
-16. **Docs:** none outside the specs. `docs/integration-hub.md` is unchanged (no adapter change).
+16. **The API rate limit is configurable for the staff e2e suite.** `ThrottlerModule` reads `THROTTLE_LIMIT` (requests a minute per IP, default 100 when unset or not a number), and the Playwright API webServer sets it to 10000. Why: the staff suite runs every test against one API process from one IP, and with this change's tests the last minute of the run goes past 100 requests (429 on `GET /v1/me`). Production and the Jest suites keep 100. The user chose this over trimming the tests, so the next issue that adds staff tests does not hit the same limit.
+17. **Docs:** `apps/api/.env.example` documents `THROTTLE_LIMIT`. Nothing else outside the specs. `docs/integration-hub.md` is unchanged (no adapter change).
 
 ## Rejected
 

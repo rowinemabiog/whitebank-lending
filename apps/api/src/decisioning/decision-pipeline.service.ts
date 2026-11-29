@@ -166,10 +166,11 @@ export class DecisionPipeline implements OnModuleInit, BeforeApplicationShutdown
     });
     const score = ev.score;
     let recommendedTerms: LoanTerms | null = null;
-    if (ev.outcome === 'approved' && score?.recommended) {
+    if (ev.outcome !== 'declined' && score?.recommended) {
       const rate = product.rates.find((r) => r.grade === score.grade);
-      if (!rate) throw new Error(`product version has no rate for grade ${score.grade}`);
-      recommendedTerms = { ...score.recommended, annualRate: rate.annualRate };
+      if (rate) recommendedTerms = { ...score.recommended, annualRate: rate.annualRate };
+      else if (ev.outcome === 'approved')
+        throw new Error(`product version has no rate for grade ${score.grade}`);
     }
 
     const { raw } = await this.db
@@ -217,7 +218,7 @@ export class DecisionPipeline implements OnModuleInit, BeforeApplicationShutdown
       decisionRecordId: id,
       outcome: ev.outcome,
       grade: score?.grade ?? null,
-      recommendedTerms,
+      recommendedTerms: ev.outcome === 'approved' ? recommendedTerms : null,
       reasonCodes: ev.borrowerReasonCodes,
     });
   }

@@ -285,6 +285,26 @@ describe('decisioning-decision-pipeline', () => {
     });
   });
 
+  it('A referral keeps the AI terms in its decision record only', async () => {
+    const t = await tenant();
+    const applicationId = submit(t, 'SYN-F2-THIN', {
+      birthDate: bornAged(27),
+      amount: money('200000.00'),
+      tenorMonths: 36,
+      declaredMonthlyIncome: money('56000.00'),
+    });
+    const { record, event } = await decided(t, applicationId);
+
+    expect(record).toMatchObject({ outcome: 'referred', grade: 'C', recommendedTenorMonths: 36 });
+    expect(record.recommendedAmount?.toFixed(2)).toBe('100000.00');
+    expect(record.recommendedAnnualRate?.toFixed(2)).toBe('19.20');
+    expect(event.payload).toMatchObject({
+      outcome: 'referred',
+      reasonCodes: [],
+      recommendedTerms: null,
+    });
+  });
+
   it('A score of 650 is referred', () => {
     const r = evaluate({}, scoreOf(650));
     expect(r.outcome).toBe('referred');

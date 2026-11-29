@@ -1,18 +1,21 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
+import { notFound, redirect } from 'next/navigation';
 import { Card } from '@/components/card';
 import { PageHeader } from '@/components/page-header';
 import { StagePill } from '@/components/stage-pill';
 import { authed } from '@/lib/api';
 import type { components } from '@/lib/api-types';
 import { CHANNELS, peso, when } from '@/lib/format';
-import { requireRoute } from '@/lib/session';
+import { getMe, requireRoute } from '@/lib/session';
 
 type Schemas = components['schemas'];
 type Case = Schemas['CaseDetailDto'];
 type Decision = Schemas['CaseDecisionDto'];
 type Documents = Schemas['CaseDocumentsDto'];
 type Doc = Schemas['CaseDocumentDto'];
+type Recommendation = Schemas['CaseRecommendationDto'];
+type ReasonCode = NonNullable<Recommendation['reasonCode']>;
 
 const STAGES = [
   'Submitted',
@@ -27,6 +30,7 @@ const STAGES = [
 const STAGE_INDEX: Record<Exclude<Case['stage'], 'declined'>, number> = {
   submitted: 0,
   review: 2,
+  approval: 3,
   offer: 4,
   documentation: 5,
   booking: 6,
@@ -94,12 +98,77 @@ const GRADES: Record<string, string> = {
 // A ratio, not money (design 12); Intl formats the decimal string exactly.
 const percent = new Intl.NumberFormat('en-PH', { style: 'percent', maximumFractionDigits: 2 });
 
+const REASONS: Record<ReasonCode, string> = {
+  VERIFIED_INCOME: 'Verified income supports a higher amount',
+  DEPOSIT_RELATIONSHIP: 'Strong deposit relationship with the bank',
+  ADDITIONAL_DOCUMENTS: 'Additional documents reduce risk',
+  COLLATERAL_OR_GUARANTOR: 'Collateral or guarantor offered',
+  POLICY_EXCEPTION: 'Policy exception approved by credit policy',
+  HIGHER_RISK: 'Risk higher than score suggests',
+};
+
+const DECISIONS: Record<Recommendation['decision'], string> = {
+  counter: 'Counter-offer',
+  approve: 'Approve as requested',
+  decline: 'Decline',
+};
+
+const RECOMMEND_ERRORS = {
+  reason: 'This differs from the AI recommendation. Choose a reason code.',
+  limits: "Amount or tenor is outside the product's limits.",
+  invalid: 'Check the recommendation and try again.',
+  stale: 'This case is no longer in review.',
+};
+
+async function recommend(formData: FormData) {
+  'use server';
+  const field = (name: string) => String(formData.get(name) ?? '');
+  const id = field('id');
+  const decision = field('decision') as Recommendation['decision'];
+  const reasonCode = field('reasonCode') as ReasonCode | '';
+  const terms =
+    decision === 'decline'
+      ? {}
+      : decision === 'approve'
+        ? { amount: field('requestedAmount'), tenorMonths: Number(field('requestedTenor')) }
+        : { amount: `${field('amount')}.00`, tenorMonths: Number(field('tenorMonths')) };
+  const { response, error } = await (
+    await authed()
+  ).POST('/v1/cases/{id}/recommendation', {
+    params: { path: { id } },
+    body: {
+      decision,
+      ...terms,
+      ...(reasonCode && { reasonCode }),
+      rationale: field('rationale'),
+    },
+  });
+  const detail = String((error as { detail?: unknown } | undefined)?.detail ?? '');
+  const code: keyof typeof RECOMMEND_ERRORS | null = response.ok
+    ? null
+    : response.status === 404 || response.status === 409
+      ? 'stale'
+      : response.status === 422 && detail.startsWith('This differs')
+        ? 'reason'
+        : response.status === 422 && detail.startsWith('Outside the product')
+          ? 'limits'
+          : response.status === 400 || response.status === 422
+            ? 'invalid'
+            : null;
+  if (!response.ok && !code) throw new Error(`POST recommendation failed with ${response.status}`);
+  revalidatePath(`/case/${id}`);
+  redirect(`/case/${encodeURIComponent(id)}${code ? `?error=${code}` : ''}`);
+}
+
 const failedKnockouts = (d: Decision) =>
   d.ruleResults.filter((r) => r.kind === 'knockout' && r.result === 'fail').map((r) => RULES[r.id]);
 
-export default async function CaseView({ params }: PageProps<'/case/[id]'>) {
+export default async function CaseView({ params, searchParams }: PageProps<'/case/[id]'>) {
   await requireRoute('apps');
-  const { id } = await params;
+  const [{ id }, { error }, { roles }] = await Promise.all([params, searchParams, getMe()]);
+  const alert = Object.hasOwn(RECOMMEND_ERRORS, String(error))
+    ? RECOMMEND_ERRORS[String(error) as keyof typeof RECOMMEND_ERRORS]
+    : undefined;
   const api = await authed();
   const path = { params: { path: { id } } };
   const [{ data: c, response }, docs] = await Promise.all([
@@ -129,8 +198,20 @@ export default async function CaseView({ params }: PageProps<'/case/[id]'>) {
       />
       <Stages stage={c.stage} />
       {d && <Banner d={d} />}
+      {alert && (
+        <p
+          role="alert"
+          className="mb-3.5 rounded-md border border-red-700 bg-red-050 px-4 py-3 text-[13px] text-red-700"
+        >
+          {alert}
+        </p>
+      )}
       <div className="grid items-start gap-3.5 lg:grid-cols-[minmax(0,1.65fr)_minmax(300px,1fr)]">
         <div className="grid min-w-0 gap-3.5">
+          {c.stage === 'review' && roles.includes('officer') && <RecommendForm c={c} />}
+          {c.stage === 'approval' && c.recommendation && (
+            <RecommendationCard r={c.recommendation} />
+          )}
           <Card title="Decision summary">
             <Summary c={c} />
           </Card>
@@ -155,6 +236,104 @@ export default async function CaseView({ params }: PageProps<'/case/[id]'>) {
         </div>
       </div>
     </>
+  );
+}
+
+const FIELD =
+  'w-full rounded-sm border border-border bg-card px-2.5 py-1.5 text-[13px] text-text-strong';
+const LABEL = 'grid gap-1 text-[12px] font-semibold text-muted';
+
+function RecommendForm({ c }: { c: Case }) {
+  const ai = c.decision?.recommendedTerms;
+  return (
+    <Card title="Recommend a decision">
+      <p className="mb-3 text-[13px] text-ink-700">
+        {ai
+          ? `AI recommendation: approve ${peso(ai.amount)} over ${ai.tenorMonths} months. A different recommendation needs a reason code.`
+          : 'No AI terms: any approval or counter-offer needs a reason code.'}
+      </p>
+      <form action={recommend} className="grid gap-3">
+        <input type="hidden" name="id" value={c.id} />
+        <input type="hidden" name="requestedAmount" value={c.amount} />
+        <input type="hidden" name="requestedTenor" value={c.tenorMonths} />
+        <div className={LABEL}>
+          <label htmlFor="rec-decision">Recommendation</label>
+          <select id="rec-decision" name="decision" className={FIELD} defaultValue="counter">
+            {Object.entries(DECISIONS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <label className={LABEL}>
+            Amount (₱)
+            <input
+              name="amount"
+              type="number"
+              step={1}
+              min={0}
+              defaultValue={(ai?.amount ?? c.amount).split('.')[0]}
+              className={FIELD}
+            />
+          </label>
+          <label className={LABEL}>
+            Tenor (months)
+            <input
+              name="tenorMonths"
+              type="number"
+              min={1}
+              defaultValue={c.tenorMonths}
+              className={FIELD}
+            />
+          </label>
+        </div>
+        <div className={LABEL}>
+          <label htmlFor="rec-reason">
+            Reason code (required when different from the AI recommendation)
+          </label>
+          <select id="rec-reason" name="reasonCode" className={FIELD} defaultValue="">
+            <option value="">Select a reason</option>
+            {Object.entries(REASONS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <label className={LABEL}>
+          Rationale
+          <textarea name="rationale" required maxLength={2000} rows={3} className={FIELD} />
+        </label>
+        <div>
+          <button
+            type="submit"
+            className="cursor-pointer rounded-sm border border-ink-800 bg-ink-800 px-3 py-1.5 text-[13px] font-bold text-white hover:bg-ink-900"
+          >
+            Send to approver
+          </button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+function RecommendationCard({ r }: { r: Recommendation }) {
+  return (
+    <Card title="Recommendation" tag="Waiting for approver">
+      <p className="text-[13.5px] text-text-strong">
+        <b>{DECISIONS[r.decision]}</b>
+        {r.amount && ` · ${peso(r.amount)} over ${r.tenorMonths} months`}
+      </p>
+      <p className="mt-1 text-[12.5px] text-muted">
+        {r.override ? `Override: ${REASONS[r.reasonCode!]}` : 'Matches the AI recommendation'}
+      </p>
+      <p className="mt-3 text-[13px] whitespace-pre-line">{r.rationale}</p>
+      <small className="mt-2 block text-[11.5px] text-subtle">
+        by {r.recommendedBy} · {when(r.recommendedAt)}
+      </small>
+    </Card>
   );
 }
 

@@ -42,6 +42,7 @@ In F2, a thin bureau file refers Joel's ₱200,000 application. At step 02 the l
 - **API contract:** one new route, a new `CaseRecommendationDto`, `recommendation` on `CaseDetailDto`, and `approval` in the stage enums.
 - **Staff app:** `app/(shell)/case/[id]/page.tsx` (recommend card and server action), `components/stage-pill.tsx` (Approval).
 - **Seed:** `db/seed.ts`.
+- **Config:** the API's rate limit reads an optional `THROTTLE_LIMIT` (default 100), which the staff Playwright suite raises, because the suite runs past 100 requests a minute with these tests.
 - **Stacking:** built on #55 (`feat/55-simulated-bank-statement-analysis-adapter`), which adds `SYN-F2-THIN` and also modifies `decisioning-decision-pipeline`, in a different requirement. This PR opens only after #55 merges and this branch is rebased onto `origin/main`.
 - **Dependencies:** none.
 

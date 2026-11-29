@@ -21,7 +21,9 @@ import { WorkflowModule } from './workflow';
   imports: [
     TypeOrmModule.forRoot(dataSourceOptions),
     // ponytail: one global limit; per-route limits when borrower-facing endpoints land.
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
+    ThrottlerModule.forRoot([
+      { ttl: 60_000, limit: Math.max(Number(process.env.THROTTLE_LIMIT) || 100, 1) },
+    ]),
     EventsModule,
     PlatformModule,
     IntegrationHubModule,

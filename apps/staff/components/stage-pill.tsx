@@ -8,6 +8,7 @@ const WARN = 'bg-gold-050 text-gold-700 shadow-[inset_0_0_0_1px_var(--color-gold
 const STAGES: Record<Stage, [label: string, tone: string]> = {
   submitted: ['Submitted', INFO],
   review: ['Review', WARN],
+  approval: ['Approval', WARN],
   offer: ['Offer', INFO],
   declined: ['Declined', 'bg-red-050 text-red-700'],
   documentation: ['Documentation', INFO],
