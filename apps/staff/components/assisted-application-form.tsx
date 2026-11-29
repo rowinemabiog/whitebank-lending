@@ -3,6 +3,7 @@
 import { useActionState, useState } from 'react';
 import { submitAssisted } from '@/app/(shell)/new-app/actions';
 import type { components } from '@/lib/api-types';
+import { CONSENTS } from '@/lib/consents';
 import { peso } from '@/lib/format';
 import { Card } from './card';
 
@@ -25,11 +26,6 @@ const KYC: Record<Schemas['CustomerPrefillDto']['kycStatus'], string> = {
   expired: 'Expired',
   none: 'None',
 };
-const CONSENTS: [name: Schemas['ConsentDto']['type'], label: string][] = [
-  ['credit_check', 'Credit bureau check'],
-  ['data_processing', 'Data processing (Data Privacy Act)'],
-  ['terms', 'Terms and conditions'],
-];
 
 export function AssistedApplicationForm({
   customers,
@@ -183,7 +179,7 @@ function Fields({
       <div className="grid min-w-0 gap-3.5">
         <Card title="Consent">
           <p className="mb-1.5 text-[13px] text-muted">Captured on the customer’s behalf.</p>
-          {CONSENTS.map(([name, label]) => (
+          {CONSENTS.map(({ type: name, label }) => (
             <div key={name} className="flex items-center gap-2 py-1 text-[13px]">
               <input
                 type="checkbox"
