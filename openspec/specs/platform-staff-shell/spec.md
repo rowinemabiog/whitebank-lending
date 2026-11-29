@@ -36,7 +36,7 @@ Every staff app page except sign-in SHALL require a signed-in session. A visitor
 
 After sign-in, and when opening the staff app's root, a staff user SHALL land on their role's landing page:
 
-- branch officer and loan officer: Work queues;
+- branch officer and loan officer: All applications;
 - approver: Approvals;
 - loan operations and its supervisor: Booking;
 - collections: Collector queue;
@@ -48,7 +48,7 @@ After sign-in, and when opening the staff app's root, a staff user SHALL land on
 
 - **GIVEN** the nine seeded personas
 - **WHEN** each signs in
-- **THEN** `branch` and `officer` land on Work queues, `approver` on Approvals, `ops` and `opssup` on Booking, `collections` on Collector queue, `risk` on Decisioning dashboard, `compliance` on Audit log and `admin` on Products
+- **THEN** `branch` and `officer` land on All applications, `approver` on Approvals, `ops` and `opssup` on Booking, `collections` on Collector queue, `risk` on Decisioning dashboard, `compliance` on Audit log and `admin` on Products
 
 #### Scenario: Opening the root goes to the landing page
 
@@ -80,13 +80,13 @@ Opening a navigation route that the signed-in user's roles do not include SHALL 
 
 - **GIVEN** the seeded user `branch` is signed in
 - **WHEN** they open the Audit log page
-- **THEN** they are on Work queues
+- **THEN** they are on All applications
 
 #### Scenario: An unknown route shows not found
 
 - **GIVEN** the seeded user `branch` is signed in
 - **WHEN** they open an address that is no staff app route
-- **THEN** the page says "Not found" and offers a link to Work queues
+- **THEN** the page says "Not found" and offers a link to All applications
 
 ### Requirement: Unbuilt screens say they are not in this release (LND-PLT-001)
 
