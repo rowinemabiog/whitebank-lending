@@ -107,7 +107,7 @@ Only staff with role `branch` or `officer` SHALL submit an assisted application,
 
 ### Requirement: New assisted application screen (LND-INT-005, LND-INT-002, LND-INT-006, LND-IH-008)
 
-The staff `new-app` screen SHALL let `branch` and `officer` staff pick a synthetic customer, see the name, birth date, KYC status and deposit accounts pre-filled read-only from core with the provider mode as a badge, enter product, purpose, amount, tenor and declared income, tick three consents and submit. Success SHALL open the new case; a refusal SHALL show its message.
+The staff `new-app` screen SHALL let `branch` and `officer` staff pick a synthetic customer, see the name, birth date, KYC status and deposit accounts pre-filled read-only from core with the provider mode as a badge, enter product, purpose, amount, tenor and declared income, tick three consents and submit. Success SHALL open the new case; a refusal SHALL show a message in the screen's own words, never the API's field names.
 
 #### Scenario: Officer starts an F1 application from the staff app
 
@@ -131,7 +131,13 @@ The staff `new-app` screen SHALL let `branch` and `officer` staff pick a synthet
 
 - **GIVEN** the seeded `officer` is signed in to the staff app
 - **WHEN** they fill the new assisted application screen for "Prime borrower: auto-approve" without ticking any consent and press "Submit application"
-- **THEN** the screen stays open and shows an alert naming the missing consents
+- **THEN** the screen stays open and shows the alert "Tick every consent before submitting."
+
+#### Scenario: Amount outside the product range shows the range in pesos
+
+- **GIVEN** the seeded `officer` is signed in to the staff app
+- **WHEN** they submit "Prime borrower: auto-approve" from the new assisted application screen for amount 500000.01, tenor 24 and income 78000 with the three consents
+- **THEN** the screen stays open and shows the alert "Amount must be between ₱20,000 and ₱500,000."
 
 #### Scenario: Approver sees no New assisted application button
 

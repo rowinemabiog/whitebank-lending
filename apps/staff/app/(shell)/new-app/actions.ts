@@ -57,12 +57,7 @@ async function waitForDecidedCasePath(
 
 // ponytail: matches the intake API's refusal texts; an unknown one falls through with its detail.
 function forOfficer(detail: string) {
-  const consents = /^Missing consents: (.+)$/.exec(detail);
-  if (consents) {
-    const missing = consents[1].split(', ');
-    const labels = CONSENTS.filter((c) => missing.includes(c.type)).map((c) => c.label);
-    return `Tick every consent before submitting. Missing: ${labels.join(', ')}.`;
-  }
+  if (detail.startsWith('Missing consents:')) return 'Tick every consent before submitting.';
   const amount = /^amount must be from ([\d.]+) to ([\d.]+)$/.exec(detail);
   if (amount) return `Amount must be between ${peso(amount[1])} and ${peso(amount[2])}.`;
   const tenor = /^tenorMonths must be from (\d+) to (\d+)$/.exec(detail);

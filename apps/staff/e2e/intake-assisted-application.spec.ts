@@ -102,7 +102,7 @@ test('Submitting without consent shows the error', async ({ page }) => {
   await page.getByRole('button', { name: 'Submit application' }).click();
 
   await expect(page.getByRole('region', { name: 'Submit' }).getByRole('alert')).toHaveText(
-    'Tick every consent before submitting. Missing: Credit bureau check, Data processing (Data Privacy Act), Terms and conditions.',
+    'Tick every consent before submitting.',
   );
   await expect(page).toHaveURL(/\/new-app$/);
   await expect(page.getByRole('heading', { name: NEW_APP, level: 1 })).toBeVisible();
@@ -124,7 +124,7 @@ test('Amount outside the product range shows the range in pesos', async ({ page 
   await page.getByRole('button', { name: 'Submit application' }).click();
 
   await expect(page.getByRole('region', { name: 'Submit' }).getByRole('alert')).toHaveText(
-    /^Amount must be between ₱20,000(\.00)? and ₱500,000(\.00)?\.$/,
+    'Amount must be between ₱20,000 and ₱500,000.',
   );
   await expect(page).toHaveURL(/\/new-app$/);
 });
