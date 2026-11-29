@@ -84,7 +84,7 @@ Outside production, the demo seed SHALL submit `Synthetic Applicant Three` as th
 
 ### Requirement: Case screen shows the case and its history (LND-WF-006)
 
-The staff `case` screen SHALL open from an applicant on All applications and show, read-only: the applicant, product, amount, tenor, channel, submission time, CIF or "New to bank", the stage strip, and the activity history, newest first. Its only action SHALL be the "Recommend a decision" card that an officer sees on a case in `review`.
+The staff `case` screen SHALL open from an applicant on All applications and show, read-only: the applicant, product, amount, tenor, channel, submission time, CIF or "New to bank", the stage strip, and the activity history, newest first. Its only action SHALL be the "Recommend decision" button that an officer sees on a case in `review`.
 
 #### Scenario: History appears newest first
 

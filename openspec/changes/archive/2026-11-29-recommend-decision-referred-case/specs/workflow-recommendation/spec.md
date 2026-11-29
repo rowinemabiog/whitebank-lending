@@ -127,29 +127,29 @@ Only role `officer` SHALL call `POST /v1/cases/{id}/recommendation`. Any other r
 
 ### Requirement: Recommend a decision on the case screen (LND-WF-006)
 
-On a case in `review`, the staff `case` screen SHALL show an officer a "Recommend a decision" card with the AI recommendation (`AI recommendation: approve ₱<amount> over <tenor> months`, or that there are no AI terms), fields for the decision, amount, tenor, reason code and rationale, and a "Send to approver" button. A refused recommendation SHALL show its reason as an alert and leave the case in `review`.
+On a case in `review`, an officer's "Next action" card on the staff `case` screen SHALL have a "Recommend decision" button that opens a "Recommend a decision" dialog: the AI recommendation (`AI recommendation: approve ₱<amount> over <tenor> months`, or no AI terms), the decision, amount, tenor, reason code and rationale, and "Send to approver". A refusal SHALL show its reason in the dialog, keep the values and leave the case in `review`.
 
 #### Scenario: Officer sends a counter-offer from the case screen
 
 - **GIVEN** the seeded tenant has a referred `SYN-F2-THIN` case for 200000.00 over 36 months, and the seeded user `officer` (Paolo Tan) is signed in
-- **WHEN** they open the case, see `AI recommendation: approve ₱100,000 over 36 months`, choose Counter-offer, amount 120000, 36 months, reason "Verified income supports a higher amount", enter a rationale and choose "Send to approver"
-- **THEN** Approval is the current stage, the history lists `Recommended counter-offer ₱120,000 / 36 months · override: Verified income supports a higher amount` by Paolo Tan first, and the screen shows the recommendation with no form
+- **WHEN** they open the case, choose "Recommend decision", see `AI recommendation: approve ₱100,000 over 36 months`, choose Counter-offer, amount 120000, 36 months, reason "Verified income supports a higher amount", enter a rationale and choose "Send to approver"
+- **THEN** Approval is the current stage, the history lists `Recommended counter-offer ₱120,000 / 36 months · override: Verified income supports a higher amount` by Paolo Tan first, and the Next action card says `Paolo Tan recommends a counter-offer of ₱120,000 over 36 months` with the override reason and no "Recommend decision" button
 
 #### Scenario: A missing reason code shows an error and keeps the case in review
 
 - **GIVEN** the seeded tenant has a referred `SYN-F2-THIN` case for 200000.00 over 36 months, and the seeded user `officer` is signed in
-- **WHEN** they open the case, choose Counter-offer, amount 120000, 36 months, no reason code, enter a rationale and choose "Send to approver"
-- **THEN** an alert says the recommendation differs from the AI recommendation and needs a reason code, and Review is still the current stage
+- **WHEN** they open the case, choose "Recommend decision", choose Decline, no reason code, enter a rationale and choose "Send to approver"
+- **THEN** an alert in the dialog says the recommendation differs from the AI recommendation and needs a reason code, Decline and the rationale are still filled in, and Review is still the current stage
 
 ### Requirement: Only officers see the recommend card (LND-WF-006)
 
-Only an officer on a case in `review` SHALL see the "Recommend a decision" card. On a case in `approval`, the screen SHALL show the latest recommendation read-only, with no form.
+Only an officer on a case in `review` SHALL see the "Recommend decision" button. On a case in `approval`, the Next action card SHALL show the latest recommendation read-only. Otherwise it SHALL say `No action for your role at this stage.`
 
 #### Scenario: An approver sees no recommend form
 
 - **GIVEN** the demo seed has run, and the seeded user `approver` is signed in
 - **WHEN** they open All applications and choose `Synthetic Applicant Two`
-- **THEN** the case screen shows Review as the current stage and no "Send to approver" button
+- **THEN** the case screen shows Review as the current stage, no "Recommend decision" button, and `No action for your role at this stage.` in the Next action card
 
 ### Requirement: Referred F2 demo case (LND-WF-001)
 
