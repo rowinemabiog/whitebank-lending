@@ -75,7 +75,7 @@ test('The booking screen shows the schedule after approval', async ({ page, requ
   await expectSchedule(page);
 });
 
-test('The case page shows the booked loan and its schedule', async ({ page, request }) => {
+test('The case page shows the booked loan', async ({ page, request }) => {
   const name = await signedApplicant(request);
   await approvedByElla(page, name);
 
@@ -93,7 +93,10 @@ test('The case page shows the booked loan and its schedule', async ({ page, requ
   await expect(next).toContainText('Disbursed₱150,000.00');
   await expect(next).toContainText('Monthly₱8,050.00');
   await expect(next).toContainText('Paid toSYN-ACCT-F1-0001');
+  await expect(next).toContainText(/Booked[A-Z][a-z]{2} \d{1,2}, \d{2}:\d{2}/);
   await expect(next).toContainText('From core banking at booking · simulated');
+  await expect(schedule(page)).toBeHidden();
+  await next.getByText('Show repayment schedule').click();
   await expectSchedule(page);
 });
 

@@ -83,11 +83,11 @@ Once a booking is booked, the `booking` page's card for it SHALL show the repaym
 
 ### Requirement: Booked loan on the case page (LND-BKG-002)
 
-On a case in stage `disbursed`, the case page's Next action card SHALL show the core loan account, the disbursed amount, the monthly instalment and the account it was paid to, labelled `From core banking at booking` with the booking's provider mode, and the repayment schedule table (number, due date, principal, interest, total, with a totals row).
+On a case in stage `disbursed`, the case page's Next action card SHALL show the core loan account, the disbursed amount, the monthly instalment, the account it was paid to and the booking time, labelled `From core banking at booking` with the booking's provider mode, as in the prototype, and a collapsed `Show repayment schedule` control that reveals the repayment schedule table (number, due date, principal, interest, total, with a totals row).
 
-#### Scenario: The case page shows the booked loan and its schedule
+#### Scenario: The case page shows the booked loan
 
 - **GIVEN** every provider runs in simulated mode, the seeded user `opssup` approved the booking of a new signed F1 applicant for 150000.00 over 24 months paid to `SYN-ACCT-F1-0001`, and the seeded user `officer` is signed in
 - **WHEN** they open that applicant's case
-- **THEN** the Next action card shows a core loan account starting with `SIM-LN-`, disbursed `₱150,000.00`, monthly `₱8,050.00` and paid to `SYN-ACCT-F1-0001`, labelled `From core banking at booking · simulated`
-- **AND** it shows a repayment schedule with 24 rows whose totals row reads `150,000.00` principal, `43,200.00` interest and `193,200.00` total
+- **THEN** the Next action card shows a core loan account starting with `SIM-LN-`, disbursed `₱150,000.00`, monthly `₱8,050.00`, paid to `SYN-ACCT-F1-0001` and a booking time, labelled `From core banking at booking · simulated`
+- **AND** the repayment schedule table is hidden until they open `Show repayment schedule`, which shows 24 rows whose totals row reads `150,000.00` principal, `43,200.00` interest and `193,200.00` total

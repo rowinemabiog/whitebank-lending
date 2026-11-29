@@ -24,7 +24,7 @@
 
 - [x] 4.1 Add `apps/staff/components/repayment-schedule.tsx` (columns #, Due date, Principal, Interest, Total; totals row summed as `BigInt` centavos; renders nothing when there are no lines) and a 2-decimal peso formatter in `apps/staff/lib/format.ts`. Verify: typecheck and lint.
 - [x] 4.2 Booking page: render the schedule under the "Booked in core" message. Verify: new Playwright test `The booking screen shows the schedule after approval` in `apps/staff/e2e/booking-core-booking.spec.ts`.
-- [x] 4.3 Case page: when the stage is `disbursed`, fetch `GET /v1/bookings/{applicationId}` and show in the Next action card the core loan account, disbursed amount, monthly (line 1's total), paid to, the label `From core banking at booking · <providerMode>` and the schedule. Verify: new Playwright test `The case page shows the booked loan and its schedule` in `apps/staff/e2e/booking-core-booking.spec.ts`.
+- [x] 4.3 Case page: when the stage is `disbursed`, fetch `GET /v1/bookings/{applicationId}` and show in the Next action card the core loan account, disbursed amount, monthly (line 1's total), paid to, booking time, the label `From core banking at booking · <providerMode>`, and the schedule behind a collapsed `Show repayment schedule` toggle. Verify: new Playwright test `The case page shows the booked loan` in `apps/staff/e2e/booking-core-booking.spec.ts`.
 - [x] 4.4 Make sure the existing booking-screen tests (`Approving from the booking screen books the loan`, `A core outage shows an error and keeps the booking waiting`) still pass unchanged. Verify: `apps/staff/e2e/booking-core-booking.spec.ts` passes.
 
 ## 5. Docs and checks

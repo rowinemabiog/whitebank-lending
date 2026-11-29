@@ -250,7 +250,14 @@ function BookedLoan({ b }: { b: Booked }) {
         <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-blue-700" />
         From core banking at booking · {b.providerMode}
       </p>
-      <RepaymentSchedule lines={b.schedule} />
+      {b.schedule.length > 0 && (
+        <details className="mt-3">
+          <summary className="cursor-pointer text-[13px] font-bold text-text-strong hover:text-gold-700">
+            Show repayment schedule
+          </summary>
+          <RepaymentSchedule lines={b.schedule} />
+        </details>
+      )}
     </>
   );
 }

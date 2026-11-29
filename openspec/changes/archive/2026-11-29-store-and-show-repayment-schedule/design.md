@@ -52,7 +52,7 @@ See proposal.md for why. Today:
    - A shared `apps/staff/components/repayment-schedule.tsx` renders the table: #, Due date, Principal, Interest, Total, with a totals row.
    - Totals are summed as `BigInt` centavos from the 2-decimal strings, never a JS `number` (ADR-0003 R2). No new dependency.
    - The booking page renders it under the "Booked in core" message.
-   - The case page fetches the booking only when `stage === 'disbursed'`. Its Next action card copies the prototype's list: Core loan account, Disbursed, Monthly (line 1's total), Paid to (see Decision 9). The label reads `From core banking at booking · <providerMode>`. Money with centavos uses a new 2-decimal peso formatter.
+   - The case page fetches the booking only when `stage === 'disbursed'`. Its Next action card copies the prototype's list: Core loan account, Disbursed, Monthly (line 1's total), Paid to (see Decision 9), Booked (the booking time). The label reads `From core banking at booking · <providerMode>`. Money with centavos uses a new 2-decimal peso formatter. The case page leads with the prototype's summary and keeps the table behind a native `<details>` toggle, `Show repayment schedule` (changed in review on #70): booked loans leave the Booking lists and officers cannot open Booking, so the case page is the only way back to the schedule.
    - The table renders only when lines exist, because bookings made before this change have none.
 9. **"Disbursed" and "Paid to" on the case page come from the read endpoint.** `CaseDetailDto` has no disbursement account, and its `amount` is the requested amount, which a counter-offer can change. So `GET /v1/bookings/{applicationId}` returns `BookingDetailDto extends BookingDto` with `amount` (the accepted offer's amount, the one disbursed) and `disbursementAccountRef`, read through the existing `inspect()`. The other booking responses keep `BookingDto`.
 
@@ -66,6 +66,8 @@ See proposal.md for why. Today:
 - **A jsonb schedule column on `bookings`:** it would be atomic for free, but R2 requires money in `numeric` columns.
 - **A runtime reconciliation check at booking:** core has already created the account by then, so a mismatch has nowhere good to go. That belongs to `LND-BKG-005`.
 - **Show the schedule on the case page only** (the prototype has no schedule table): the checker cannot open the case page, and the issue's acceptance wants the checker to see it after approving.
+- **Always-open schedule table on the case page:** first built; changed in review on #70 so the case page leads with the prototype's summary.
+- **Summary only on the case page:** tried in review on #70; it left no way back to a booked loan's schedule, since booked loans leave the Booking lists and officers cannot open Booking.
 - **Embed the booking in the case response:** it creates a booking ↔ workflow import cycle.
 - **Store the remaining balance per line:** R1 forbids stored balances, and the issue's line fields exclude it.
 
