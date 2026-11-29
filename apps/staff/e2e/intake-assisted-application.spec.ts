@@ -101,9 +101,9 @@ test('Submitting without consent shows the error', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Submit application' }).click();
 
-  const alert = page.getByRole('region', { name: 'Submit' }).getByRole('alert');
-  for (const consent of ['credit_check', 'data_processing', 'terms'])
-    await expect(alert).toContainText(consent);
+  await expect(page.getByRole('region', { name: 'Submit' }).getByRole('alert')).toHaveText(
+    'Tick every consent before submitting. Missing: Credit bureau check, Data processing (Data Privacy Act), Terms and conditions.',
+  );
   await expect(page).toHaveURL(/\/new-app$/);
   await expect(page.getByRole('heading', { name: NEW_APP, level: 1 })).toBeVisible();
 });
@@ -112,4 +112,19 @@ test('Approver sees no New assisted application button', async ({ page }) => {
   await openAllApplications(page, 'Rina Aquino');
 
   await expect(page.getByRole('link', { name: NEW_APP })).toHaveCount(0);
+});
+
+test('Amount outside the product range shows the range in pesos', async ({ page }) => {
+  await fill(page, 'Prime borrower: auto-approve', {
+    amount: '500000.01',
+    tenor: '24',
+    income: '78000',
+  });
+
+  await page.getByRole('button', { name: 'Submit application' }).click();
+
+  await expect(page.getByRole('region', { name: 'Submit' }).getByRole('alert')).toHaveText(
+    /^Amount must be between ₱20,000(\.00)? and ₱500,000(\.00)?\.$/,
+  );
+  await expect(page).toHaveURL(/\/new-app$/);
 });
