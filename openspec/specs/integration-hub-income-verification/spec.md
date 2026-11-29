@@ -34,7 +34,7 @@ The system SHALL label every income verification result, verified or unverified,
 
 ### Requirement: Simulated income personas (LND-IH-007)
 
-The simulated income verification provider SHALL use synthetic data only and answer deterministically by persona reference: `SYN-F1-PRIME` returns the declared figure as verified, `SYN-INCOME-MISMATCH` returns a verified figure of 75% of the declared figure (rounded down to the centavo), `SYN-OUTAGE` fails as an outage, `SYN-TIMEOUT` never answers and `SYN-MALFORMED` returns a reply that breaks the result contract. Every other reference, including `SYN-NO-INCOME-RECORD`, returns unverified.
+The simulated income verification provider SHALL use synthetic data only and answer deterministically by persona reference: `SYN-F1-PRIME` and `SYN-F2-THIN` return the declared figure as verified, `SYN-INCOME-MISMATCH` returns 75% of it (rounded down to the centavo), and `SYN-OUTAGE`, `SYN-TIMEOUT` and `SYN-MALFORMED` fail as an outage, a timeout and an off-contract reply. Every other reference returns unverified.
 
 #### Scenario: Mismatch persona returns verified income more than 15% below declared
 
@@ -54,6 +54,12 @@ The simulated income verification provider SHALL use synthetic data only and ans
 - **WHEN** a module asks to verify income for `SYN-MALFORMED`
 - **THEN** the request fails with a provider-unavailable error for income verification, with reason `malformed`
 - **AND** the API keeps serving: a following request for `SYN-F1-PRIME` returns verified
+
+#### Scenario: F2 thin-file persona returns verified income equal to declared
+
+- **GIVEN** income verification runs in simulated mode
+- **WHEN** a module asks to verify income for `SYN-F2-THIN` with declared monthly income 56000.00
+- **THEN** the result is verified, labelled `simulated`, with verified monthly income 56000.00 from `payroll`, employer `Brightline BPO Services` and 36 months of history
 
 ### Requirement: Income verification failures become provider unavailable (LND-IH-003)
 
