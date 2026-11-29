@@ -47,6 +47,7 @@ const applicationBody = () => ({
 });
 
 interface ChecklistBody {
+  displayName: string;
   ready: boolean;
   items: { label: string; passed: boolean; detail: string }[];
   booking: unknown;
@@ -247,12 +248,57 @@ describe('booking-pre-booking-checklist', () => {
     expect(names).not.toContain('Synthetic Applicant Three');
   });
 
+  const counterOffered = async (applicationId: string) =>
+    db
+      .getRepository(Offer)
+      .update(
+        { tenantId: shared.tenantId, applicationId },
+        { amount: money('120000.00'), tenorMonths: 36 },
+      );
+
+  it("A ready case shows its accepted counter-offer's terms", async () => {
+    const applicationId = await f1Signed();
+    await counterOffered(applicationId);
+
+    const res = await get(shared.ops, '/v1/bookings/ready');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toContainEqual(
+      expect.objectContaining({
+        applicationId,
+        displayName: 'Synthetic Applicant F1',
+        amount: '120000.00',
+        tenorMonths: 36,
+      }),
+    );
+  });
+
+  it("A waiting booking shows its accepted counter-offer's terms", async () => {
+    const applicationId = await f1Signed();
+    await counterOffered(applicationId);
+    expect((await submit(shared.ops, applicationId, 'bk-test-1')).status).toBe(201);
+    await waitForStage(shared, applicationId, 'pending_checker');
+
+    const res = await get(shared.ops, '/v1/bookings/pending');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toContainEqual(
+      expect.objectContaining({
+        applicationId,
+        displayName: 'Synthetic Applicant F1',
+        amount: '120000.00',
+        tenorMonths: 36,
+      }),
+    );
+  });
+
   it('A signed case passes every checklist item', async () => {
     const body = await checklist(
       await signIn('ops'),
       await seededApplication('Synthetic Applicant Eleven'),
     );
 
+    expect(body.displayName).toBe('Synthetic Applicant Eleven');
     expect(body.ready).toBe(true);
     expect(body.booking).toBeNull();
     expect(body.items).toEqual([
@@ -294,7 +340,7 @@ describe('booking-pre-booking-checklist', () => {
     expect(submittedFor(applicationId)).toEqual([
       expect.objectContaining({
         tenantId: shared.tenantId,
-        payload: { applicationId, bookingId: res.body.id },
+        payload: { applicationId, bookingId: res.body.id, makerName: 'Synthetic Maker' },
       }),
     ]);
     const pending = (await get(shared.ops, '/v1/bookings/pending')).body as {

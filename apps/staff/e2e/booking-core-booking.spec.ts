@@ -75,6 +75,15 @@ test('The booking screen shows the schedule after approval', async ({ page, requ
   await expectSchedule(page);
 });
 
+test("The booked card is titled with the applicant's name", async ({ page, request }) => {
+  const name = await signedApplicant(request);
+
+  await approvedByElla(page, name);
+  await page.reload();
+
+  await expect(card(page, `Pre-booking checklist · ${name}`)).toContainText('Booked in core');
+});
+
 test('The case page shows the booked loan', async ({ page, request }) => {
   const name = await signedApplicant(request);
   await approvedByElla(page, name);

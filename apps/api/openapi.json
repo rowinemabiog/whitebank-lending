@@ -4293,11 +4293,13 @@
           },
           "amount": {
             "type": "string",
-            "example": "150000.00"
+            "example": "150000.00",
+            "description": "The accepted amount, the one booked; the requested one when no offer is accepted"
           },
           "tenorMonths": {
             "type": "number",
-            "example": 24
+            "example": 24,
+            "description": "The accepted tenor; the requested one when no offer is accepted"
           }
         },
         "required": [
@@ -4409,7 +4411,13 @@
           },
           "amount": {
             "type": "string",
-            "example": "150000.00"
+            "example": "150000.00",
+            "description": "The accepted amount, the one booked; the requested one when no offer is accepted"
+          },
+          "tenorMonths": {
+            "type": "number",
+            "example": 24,
+            "description": "The accepted tenor; the requested one when no offer is accepted"
           }
         },
         "required": [
@@ -4425,7 +4433,8 @@
           "bookedAt",
           "schedule",
           "displayName",
-          "amount"
+          "amount",
+          "tenorMonths"
         ]
       },
       "ChecklistItemDto": {
@@ -4532,6 +4541,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "displayName": {
+            "type": "string",
+            "example": "Synthetic Applicant Eleven"
+          },
           "ready": {
             "type": "boolean",
             "description": "True when every item passed"
@@ -4556,6 +4569,7 @@
         },
         "required": [
           "applicationId",
+          "displayName",
           "ready",
           "items",
           "booking"

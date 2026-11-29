@@ -164,7 +164,12 @@ describe('workflow-case-tracking', () => {
     const applicationId = await submit(tenantA);
     const warn = warnings();
     await submit(tenantA, { applicationId, displayName: 'Synthetic Applicant Seven' });
-    bus.publish('LoanBooked', tenantA, { applicationId, bookingId: 'b', coreLoanReference: 'c' });
+    bus.publish('LoanBooked', tenantA, {
+      applicationId,
+      bookingId: 'b',
+      coreLoanReference: 'c',
+      checkerName: 'Synthetic Checker',
+    });
     await waitFor(() => warn.mock.calls.length > 0);
     expect(await db.getRepository(Case).countBy({ tenantId: tenantA, applicationId })).toBe(1);
     expect((await caseOf(tenantA, applicationId))!.displayName).toBe('Synthetic Applicant Six');
@@ -210,8 +215,17 @@ describe('workflow-case-tracking', () => {
     const terms = { amount: money('150000'), tenorMonths: 24, annualRate: money('14.4') };
     bus.publish('OfferAccepted', tenantA, { applicationId, offerId: 'o', acceptedTerms: terms });
     bus.publish('AgreementSigned', tenantA, { applicationId, agreementId: 'a' });
-    bus.publish('BookingSubmitted', tenantA, { applicationId, bookingId: 'b' });
-    bus.publish('LoanBooked', tenantA, { applicationId, bookingId: 'b', coreLoanReference: 'c' });
+    bus.publish('BookingSubmitted', tenantA, {
+      applicationId,
+      bookingId: 'b',
+      makerName: 'Synthetic Maker',
+    });
+    bus.publish('LoanBooked', tenantA, {
+      applicationId,
+      bookingId: 'b',
+      coreLoanReference: 'c',
+      checkerName: 'Synthetic Checker',
+    });
     await waitForStage(tenantA, applicationId, 'disbursed');
     const closed = await get('/v1/cases?status=closed', token);
     expect(closed.body.map((c: CaseBody) => c.applicationId)).toEqual([applicationId]);
@@ -243,6 +257,7 @@ describe('workflow-case-tracking', () => {
       applicationId,
       bookingId: 'b',
       coreLoanReference: 'c',
+      checkerName: 'Synthetic Checker',
     });
     await waitFor(() => warn.mock.calls.length > 0);
     expect((await caseOf(tenantA, applicationId))!.stage).toBe('submitted');
@@ -287,6 +302,48 @@ describe('workflow-case-tracking', () => {
         stageAfter: 'offer',
       },
     ]);
+  });
+
+  it('Booking steps name the maker and the checker', async () => {
+    const token = await officerOf(tenantA);
+    const applicationId = await submit(tenantA);
+    decide(tenantA, applicationId, 'approved');
+    await waitForStage(tenantA, applicationId, 'offer');
+    bus.publish('AgreementSigned', tenantA, { applicationId, agreementId: 'a' });
+    await waitForStage(tenantA, applicationId, 'booking');
+    bus.publish('BookingSubmitted', tenantA, {
+      applicationId,
+      bookingId: 'b',
+      makerName: 'Synthetic Maker',
+    });
+    bus.publish('LoanBooked', tenantA, {
+      applicationId,
+      bookingId: 'b',
+      coreLoanReference: 'c',
+      checkerName: 'Synthetic Checker',
+    });
+    await waitForStage(tenantA, applicationId, 'disbursed');
+    const { id } = (await caseOf(tenantA, applicationId))!;
+    const { activity } = (await get(`/v1/cases/${id}`, token)).body as {
+      activity: { actor: string }[];
+    };
+    expect(activity.slice(-2)).toEqual([
+      {
+        actor: 'Synthetic Maker',
+        action: 'Booking submitted for checker',
+        occurredAt: expect.any(String),
+        stageBefore: 'booking',
+        stageAfter: 'pending_checker',
+      },
+      {
+        actor: 'Synthetic Checker',
+        action: 'Loan booked in core',
+        occurredAt: expect.any(String),
+        stageBefore: 'pending_checker',
+        stageAfter: 'disbursed',
+      },
+    ]);
+    expect(activity.slice(0, -2).every((a) => a.actor === 'System')).toBe(true);
   });
 
   it('Staff-assisted creation names the staff user', async () => {

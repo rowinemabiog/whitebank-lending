@@ -169,8 +169,12 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
     on('DecisionMade', (e) => this.move(e, DECISION[e.payload.outcome]));
     on('OfferAccepted', (e) => this.move(e, { from: ['offer'], to: 'documentation' }));
     on('AgreementSigned', (e) => this.move(e, { from: ['offer', 'documentation'], to: 'booking' }));
-    on('BookingSubmitted', (e) => this.move(e, { from: ['booking'], to: 'pending_checker' }));
-    on('LoanBooked', (e) => this.move(e, { from: ['pending_checker'], to: 'disbursed' }));
+    on('BookingSubmitted', (e) =>
+      this.move(e, { from: ['booking'], to: 'pending_checker' }, e.payload.makerName),
+    );
+    on('LoanBooked', (e) =>
+      this.move(e, { from: ['pending_checker'], to: 'disbursed' }, e.payload.checkerName),
+    );
   }
 
   // In-flight transitions finish before TypeORM closes the connection (onApplicationShutdown).
@@ -219,7 +223,7 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
     });
   }
 
-  private async move(e: ApplicationEvent, { from, to }: Move) {
+  private async move(e: ApplicationEvent, { from, to }: Move, actor = 'System') {
     await this.db.transaction(async (tx) => {
       const c = await tx.findOne(Case, {
         where: { tenantId: e.tenantId, applicationId: e.payload.applicationId },
@@ -238,7 +242,7 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
       await tx.insert(CaseActivity, {
         tenantId: c.tenantId,
         caseId: c.id,
-        actor: 'System',
+        actor,
         action: CASE_ACTIONS[to],
         occurredAt: e.occurredAt,
         stageBefore: c.stage,

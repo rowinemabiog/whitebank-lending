@@ -4,7 +4,7 @@ import {
   OnModuleInit,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { DataSource, IsNull } from 'typeorm';
+import { DataSource, In, IsNull, Not } from 'typeorm';
 import { EventBus, type LoanTerms } from '../common/events';
 import type { Decimal } from '../common/money';
 import { IntakeService } from '../intake';
@@ -73,6 +73,20 @@ export class OffersService implements OnModuleInit, BeforeApplicationShutdown {
       .getRepository(Offer)
       .findOneBy({ tenantId, customerRef, applicationId });
     return offer && this.quoteIfMissing(offer);
+  }
+
+  async acceptedTerms(
+    tenantId: string,
+    applicationIds: string[],
+  ): Promise<Map<string, { amount: Decimal; tenorMonths: number }>> {
+    if (!applicationIds.length) return new Map();
+    const offers = await this.db.getRepository(Offer).find({
+      select: { applicationId: true, amount: true, tenorMonths: true },
+      where: { tenantId, applicationId: In(applicationIds), acceptedAt: Not(IsNull()) },
+    });
+    return new Map(
+      offers.map((o) => [o.applicationId, { amount: o.amount, tenorMonths: o.tenorMonths }]),
+    );
   }
 
   async accept(

@@ -85,9 +85,6 @@ export default async function Booking({ searchParams }: PageProps<'/booking'>) {
     : undefined;
   if (checklist && !checklist.data && checklist.response.status !== 404)
     throw new Error(`GET checklist failed with ${checklist.response.status}`);
-  const name =
-    [...ready.data, ...pending.data].find((x) => x.applicationId === selected)?.displayName ??
-    selected;
 
   return (
     <>
@@ -156,7 +153,7 @@ export default async function Booking({ searchParams }: PageProps<'/booking'>) {
         </div>
         {checklist?.data ? (
           <Card
-            title={`${checklist.data.booking && !checklist.data.booking.bookedAt ? 'Booking check' : 'Pre-booking checklist'} · ${name}`}
+            title={`${checklist.data.booking && !checklist.data.booking.bookedAt ? 'Booking check' : 'Pre-booking checklist'} · ${checklist.data.displayName}`}
           >
             <ChecklistBody checklist={checklist.data} canSubmit={canSubmit} canApprove={checker} />
           </Card>
