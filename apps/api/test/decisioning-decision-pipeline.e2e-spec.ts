@@ -306,6 +306,24 @@ describe('decisioning-decision-pipeline', () => {
     expect(rule(record, 'fraud_identity')).toBe('fail');
   });
 
+  it('F2 thin-file persona is referred with a thin-file trigger in the referral band', async () => {
+    const t = await tenant();
+    const applicationId = submit(t, 'SYN-F2-THIN', {
+      birthDate: bornAged(27),
+      amount: money('200000.00'),
+      tenorMonths: 36,
+      declaredMonthlyIncome: money('56000.00'),
+    });
+    const { record } = await decided(t, applicationId);
+
+    expect(record).toMatchObject({ outcome: 'referred', score: 610, grade: 'C' });
+    expect(rule(record, 'bureau_file')).toBe('fail');
+    const others = record.ruleResults.filter((r) => r.id !== 'bureau_file');
+    expect(others).toHaveLength(8);
+    expect(others.every((r) => r.result === 'pass')).toBe(true);
+    expect(record.triggers.map((tr) => tr.code)).toEqual(['THIN_FILE', 'SCORE_IN_REFERRAL_BAND']);
+  });
+
   it('Unverified income is referred', async () => {
     const t = await tenant();
     const applicationId = submit(t, 'SYN-NO-INCOME-RECORD');

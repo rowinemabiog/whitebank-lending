@@ -130,6 +130,17 @@ describe('integration-hub-income-verification', () => {
     });
   });
 
+  it('F2 thin-file persona returns verified income equal to declared', async () => {
+    expect(plain(await verify('SYN-F2-THIN', '56000.00'))).toEqual({
+      outcome: 'verified',
+      providerMode: 'simulated',
+      verifiedMonthlyIncome: '56000.00',
+      source: 'payroll',
+      employer: 'Brightline BPO Services',
+      monthsOfHistory: 36,
+    });
+  });
+
   it('Income outage persona returns provider unavailable within the timeout', async () => {
     const { error, ms } = await failure('SYN-OUTAGE', { INCOME_VERIFICATION_TIMEOUT_MS: '200' });
     expect(error).toBeInstanceOf(ProviderUnavailable);

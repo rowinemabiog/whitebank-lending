@@ -13,6 +13,8 @@ import { EsignatureClient } from './esignature/esignature';
 import { esignatureProviders } from './esignature/esignature.providers';
 import { KycClient } from './kyc/kyc';
 import { kycProviders } from './kyc/kyc.providers';
+import { StatementAnalysisClient } from './statement-analysis/statement-analysis';
+import { statementAnalysisProviders } from './statement-analysis/statement-analysis.providers';
 
 @Module({
   providers: [
@@ -23,6 +25,7 @@ import { kycProviders } from './kyc/kyc.providers';
     ...fraudProviders,
     ...incomeVerificationProviders,
     ...esignatureProviders,
+    ...statementAnalysisProviders,
   ],
   exports: [
     CoreBankingClient,
@@ -32,6 +35,7 @@ import { kycProviders } from './kyc/kyc.providers';
     FraudClient,
     IncomeVerificationClient,
     EsignatureClient,
+    StatementAnalysisClient,
   ],
 })
 export class IntegrationHubModule {}

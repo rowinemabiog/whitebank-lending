@@ -104,6 +104,32 @@ describe('integration-hub-credit-bureau', () => {
     });
   });
 
+  it('F2 thin-file persona returns a thin file with one credit card', async () => {
+    const report = await pull('SYN-F2-THIN');
+    expect(
+      report.outcome === 'hit' && {
+        ...report,
+        activeLoans: report.activeLoans.map((l) => ({
+          productType: l.productType,
+          outstandingBalance: formatMoney(l.outstandingBalance),
+          monthlyInstallment: formatMoney(l.monthlyInstallment),
+        })),
+      },
+    ).toEqual({
+      outcome: 'hit',
+      providerMode: 'simulated',
+      score: null,
+      activeLoans: [
+        {
+          productType: 'credit-card',
+          outstandingBalance: '42000.00',
+          monthlyInstallment: '6000.00',
+        },
+      ],
+      worstDelinquencyDays: 0,
+    });
+  });
+
   it('Outage persona returns provider unavailable within the timeout', async () => {
     const { error, ms } = await failure('SYN-OUTAGE', { CREDIT_BUREAU_TIMEOUT_MS: '200' });
     expect(error).toBeInstanceOf(ProviderUnavailable);

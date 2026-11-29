@@ -30,6 +30,7 @@ describe('integration-hub-esignature', () => {
     'AML_MODE',
     'FRAUD_MODE',
     'INCOME_VERIFICATION_MODE',
+    'STATEMENT_ANALYSIS_MODE',
   ];
   const VARS = ['ESIGNATURE_MODE', 'ESIGNATURE_TIMEOUT_MS', 'NODE_ENV', ...OTHER_MODES];
   const saved = Object.fromEntries(VARS.map((v) => [v, process.env[v]]));
