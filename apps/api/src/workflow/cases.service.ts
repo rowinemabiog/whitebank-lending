@@ -125,6 +125,21 @@ const CHANNEL_TEXT: Record<CaseChannel, string> = {
   email_file: 'email or file',
 };
 
+export const SIMULATED_ACTIONS = ['upload-statements', 'accept-offer', 'sign'] as const;
+export type SimulatedAction = (typeof SIMULATED_ACTIONS)[number];
+
+export const simulatedActionFor = (c: {
+  stage: CaseStage;
+  documentRequest: unknown;
+}): SimulatedAction | null =>
+  c.stage === 'review' && c.documentRequest
+    ? 'upload-statements'
+    : c.stage === 'offer'
+      ? 'accept-offer'
+      : c.stage === 'documentation'
+        ? 'sign'
+        : null;
+
 export const submittedAction = (channel: CaseChannel) =>
   `Application submitted from ${CHANNEL_TEXT[channel]}`;
 
@@ -472,6 +487,7 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
     applicationId: string,
     systemAction: string,
     storeInSameTransaction: (tx: EntityManager, requestId: string) => Promise<T>,
+    borrowerAction = 'Uploaded bank statements in the app',
   ): Promise<T> {
     return this.db.transaction(async (tx) => {
       const c = await tx.findOne(Case, {
@@ -487,10 +503,20 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
         { id: request.id, tenantId },
         { status: 'fulfilled', fulfilledAt: now },
       );
-      await this.note(tx, c!, c!.displayName, 'Uploaded bank statements in the app', now);
+      await this.note(tx, c!, c!.displayName, borrowerAction, now);
       await this.note(tx, c!, 'System', systemAction, now);
       return result;
     });
+  }
+
+  async noteBorrower(
+    tenantId: string,
+    applicationId: string,
+    action: string,
+    occurredAt: Date,
+  ): Promise<void> {
+    const c = await this.db.getRepository(Case).findOneByOrFail({ tenantId, applicationId });
+    await this.note(this.db.manager, c, c.displayName, action, occurredAt);
   }
 
   private openRequestOf(tx: EntityManager, c: Case) {

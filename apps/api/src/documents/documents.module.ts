@@ -7,12 +7,18 @@ import { WorkflowModule } from '../workflow';
 import { CaseDocumentsController } from './case-documents.controller';
 import { DocumentsService } from './documents.service';
 import { SignatureController } from './signature.controller';
+import { SimulatedBorrowerController } from './simulated-borrower.controller';
 import { StatementsController } from './statements.controller';
 import { StatementsService } from './statements.service';
 
 @Module({
   imports: [IntakeModule, ProductsModule, SelfServiceModule, WorkflowModule, IntegrationHubModule],
-  controllers: [SignatureController, CaseDocumentsController, StatementsController],
+  controllers: [
+    SignatureController,
+    CaseDocumentsController,
+    StatementsController,
+    SimulatedBorrowerController,
+  ],
   providers: [DocumentsService, StatementsService],
   exports: [DocumentsService],
 })

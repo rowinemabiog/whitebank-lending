@@ -1278,6 +1278,65 @@
         ]
       }
     },
+    "/v1/cases/{id}/simulated-borrower-action": {
+      "post": {
+        "operationId": "SimulatedBorrowerController_simulate_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulatedBorrowerActionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done as the borrower; the case history labels it simulated"
+          },
+          "400": {
+            "description": "id is not a UUID, or action is missing"
+          },
+          "401": {
+            "description": "Missing, invalid, expired or signed-out token"
+          },
+          "403": {
+            "description": "Not branch, officer or approver"
+          },
+          "404": {
+            "description": "Simulation is off (production or not simulated identity), or no such case"
+          },
+          "409": {
+            "description": "The action does not apply to the case's state"
+          },
+          "422": {
+            "description": "Unknown action, or core banking does not know the product"
+          },
+          "503": {
+            "description": "Core banking or e-signature is unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "cases"
+        ]
+      }
+    },
     "/v1/bookings/ready": {
       "get": {
         "operationId": "BookingsController_ready_v1",
@@ -3065,6 +3124,16 @@
                 "$ref": "#/components/schemas/CaseDocumentRequestDto"
               }
             ]
+          },
+          "simulatedBorrowerAction": {
+            "type": "string",
+            "enum": [
+              "upload-statements",
+              "accept-offer",
+              "sign"
+            ],
+            "nullable": true,
+            "description": "The borrower step staff may simulate now; null when none applies or simulation is off (outside simulated identity, or in production)"
           }
         },
         "required": [
@@ -3084,7 +3153,8 @@
           "application",
           "decision",
           "recommendation",
-          "documentRequest"
+          "documentRequest",
+          "simulatedBorrowerAction"
         ]
       },
       "RecommendCaseDto": {
@@ -3947,6 +4017,23 @@
         },
         "required": [
           "documents"
+        ]
+      },
+      "SimulatedBorrowerActionDto": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "upload-statements",
+              "accept-offer",
+              "sign"
+            ],
+            "example": "upload-statements"
+          }
+        },
+        "required": [
+          "action"
         ]
       },
       "ReadyCaseDto": {

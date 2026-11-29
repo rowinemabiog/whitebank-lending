@@ -53,6 +53,7 @@ export class StatementsService {
     customerRef: string,
     applicationId: string,
     files: StatementUpload[],
+    simulatedBy?: string,
   ): Promise<ApplicationDocument[] | null> {
     const application = await this.intake.get(tenantId, applicationId);
     if (!application || application.customerRef !== customerRef) return null;
@@ -91,6 +92,7 @@ export class StatementsService {
           ),
         );
       },
+      simulatedBy ? `Uploaded bank statements · simulated by ${simulatedBy}` : undefined,
     );
   }
 

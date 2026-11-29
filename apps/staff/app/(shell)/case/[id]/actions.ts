@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { authed } from '@/lib/api';
+import type { components } from '@/lib/api-types';
 import type { Recommendation, ReasonCode, RecommendState } from '@/lib/recommendation';
 
 export async function recommend(_: RecommendState, formData: FormData): Promise<RecommendState> {
@@ -69,4 +70,25 @@ export async function requestDocuments(_: string | null, formData: FormData): Pr
       (error as { detail?: unknown } | undefined)?.detail ?? 'Could not send the request.',
     );
   throw new Error(`POST document-requests failed with ${response.status}`);
+}
+
+type SimulatedAction = components['schemas']['SimulatedBorrowerActionDto']['action'];
+
+export async function simulateBorrower(_: string | null, formData: FormData): Promise<string> {
+  const id = String(formData.get('id') ?? '');
+  const { response, error } = await (
+    await authed()
+  ).POST('/v1/cases/{id}/simulated-borrower-action', {
+    params: { path: { id } },
+    body: { action: String(formData.get('action') ?? '') as SimulatedAction },
+  });
+  if (response.ok) {
+    revalidatePath(`/case/${id}`);
+    redirect(`/case/${encodeURIComponent(id)}`);
+  }
+  if ([404, 409, 422, 503].includes(response.status))
+    return String(
+      (error as { detail?: unknown } | undefined)?.detail ?? 'This action no longer applies.',
+    );
+  throw new Error(`POST simulated-borrower-action failed with ${response.status}`);
 }
