@@ -312,7 +312,11 @@ describe('self-service-application-status', () => {
     await waitFor(async () => (await caseStage(tenantId, applicationId))?.stage === 'booking');
     const booking = await getStatus(borrower, applicationId);
     const bookingId = randomUUID();
-    bus.publish('BookingSubmitted', tenantId, { applicationId, bookingId });
+    bus.publish('BookingSubmitted', tenantId, {
+      applicationId,
+      bookingId,
+      makerName: 'Synthetic Maker',
+    });
     await waitFor(
       async () => (await caseStage(tenantId, applicationId))?.stage === 'pending_checker',
     );
@@ -321,6 +325,7 @@ describe('self-service-application-status', () => {
       applicationId,
       bookingId,
       coreLoanReference: 'SIM-LN-0001',
+      checkerName: 'Synthetic Checker',
     });
     const disbursed = await statusAt(borrower, applicationId, 'disbursed');
 

@@ -25,6 +25,7 @@ export interface ChecklistItem {
 
 export interface Checklist {
   applicationId: string;
+  displayName: string;
   ready: boolean;
   items: ChecklistItem[];
   booking: Booking | null;
@@ -58,12 +59,15 @@ export class BookingsService {
     private readonly core: CoreBankingClient,
   ) {}
 
-  ready(tenantId: string) {
-    return this.cases.inStage(tenantId, 'booking');
+  async ready(tenantId: string) {
+    return this.withAcceptedTerms(tenantId, await this.cases.inStage(tenantId, 'booking'));
   }
 
   async pending(tenantId: string) {
-    const cases = await this.cases.inStage(tenantId, 'pending_checker');
+    const cases = await this.withAcceptedTerms(
+      tenantId,
+      await this.cases.inStage(tenantId, 'pending_checker'),
+    );
     if (!cases.length) return [];
     const bookings = await this.db.getRepository(Booking).find({
       where: { tenantId, applicationId: In(cases.map((c) => c.applicationId)) },
@@ -71,6 +75,17 @@ export class BookingsService {
     });
     const byApp = new Map(cases.map((c) => [c.applicationId, c]));
     return bookings.map((b) => ({ booking: b, case: byApp.get(b.applicationId)! }));
+  }
+
+  private async withAcceptedTerms<C extends { applicationId: string }>(
+    tenantId: string,
+    cases: C[],
+  ) {
+    const terms = await this.offers.acceptedTerms(
+      tenantId,
+      cases.map((c) => c.applicationId),
+    );
+    return cases.map((c) => ({ ...c, ...terms.get(c.applicationId) }));
   }
 
   async checklist(tenantId: string, applicationId: string): Promise<Checklist | null> {
@@ -116,6 +131,7 @@ export class BookingsService {
     ];
     const checklist: Checklist = {
       applicationId,
+      displayName: application.fullName,
       ready: items.every((i) => i.passed),
       items,
       booking,
@@ -155,7 +171,11 @@ export class BookingsService {
     const booking = (await this.find(tenantId, applicationId))!;
     if (!(raw as unknown[]).length)
       return { booking: replay(booking, idempotencyKey), created: false };
-    this.bus.publish('BookingSubmitted', tenantId, { applicationId, bookingId: booking.id });
+    this.bus.publish('BookingSubmitted', tenantId, {
+      applicationId,
+      bookingId: booking.id,
+      makerName: booking.makerName,
+    });
     return { booking, created: true };
   }
 
@@ -221,6 +241,7 @@ export class BookingsService {
       applicationId,
       bookingId: booked.id,
       coreLoanReference: booked.coreLoanReference!,
+      checkerName: booked.checkerName!,
     });
     return { booking: booked, schedule, created: true };
   }

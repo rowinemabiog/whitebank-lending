@@ -50,11 +50,16 @@ export interface DomainEvents {
     readonly acceptedTerms: LoanTerms;
   };
   AgreementSigned: { readonly applicationId: string; readonly agreementId: string };
-  BookingSubmitted: { readonly applicationId: string; readonly bookingId: string };
+  BookingSubmitted: {
+    readonly applicationId: string;
+    readonly bookingId: string;
+    readonly makerName: string;
+  };
   LoanBooked: {
     readonly applicationId: string;
     readonly bookingId: string;
     readonly coreLoanReference: string;
+    readonly checkerName: string;
   };
 }
 

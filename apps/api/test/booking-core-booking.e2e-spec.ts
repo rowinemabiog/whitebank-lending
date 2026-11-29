@@ -277,6 +277,7 @@ describe('booking-core-booking', () => {
           applicationId,
           bookingId: res.body.id,
           coreLoanReference: res.body.coreLoanReference,
+          checkerName: 'Synthetic Checker',
         },
       }),
     ]);
@@ -286,6 +287,26 @@ describe('booking-core-booking', () => {
     expect(pending.map((p) => p.applicationId)).not.toContain(applicationId);
     const checklist = await get(shared.checker, `/v1/bookings/${applicationId}/checklist`);
     expect(checklist.body.booking).toEqual(res.body);
+  });
+
+  it('The booked event names the checker', async () => {
+    const applicationId = await submitted();
+
+    const res = await approve(shared.checker, applicationId);
+
+    expect(res.status).toBe(201);
+    await waitFor(() => bookedFor(applicationId).length > 0);
+    expect(bookedFor(applicationId)).toEqual([
+      expect.objectContaining({
+        tenantId: shared.tenantId,
+        payload: {
+          applicationId,
+          bookingId: res.body.id,
+          coreLoanReference: res.body.coreLoanReference,
+          checkerName: 'Synthetic Checker',
+        },
+      }),
+    ]);
   });
 
   it('The maker approving their own booking gets 403', async () => {

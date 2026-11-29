@@ -116,10 +116,16 @@ export class ReadyCaseDto {
   @ApiProperty({ example: 'Personal loan' })
   productName!: string;
 
-  @ApiProperty({ example: '150000.00' })
+  @ApiProperty({
+    example: '150000.00',
+    description: 'The accepted amount, the one booked; the requested one when no offer is accepted',
+  })
   amount!: string;
 
-  @ApiProperty({ example: 24 })
+  @ApiProperty({
+    example: 24,
+    description: 'The accepted tenor; the requested one when no offer is accepted',
+  })
   tenorMonths!: number;
 }
 
@@ -127,8 +133,17 @@ export class PendingBookingDto extends BookingDto {
   @ApiProperty({ example: 'Synthetic Applicant Eleven' })
   displayName!: string;
 
-  @ApiProperty({ example: '150000.00' })
+  @ApiProperty({
+    example: '150000.00',
+    description: 'The accepted amount, the one booked; the requested one when no offer is accepted',
+  })
   amount!: string;
+
+  @ApiProperty({
+    example: 24,
+    description: 'The accepted tenor; the requested one when no offer is accepted',
+  })
+  tenorMonths!: number;
 }
 
 export class ChecklistItemDto {
@@ -145,6 +160,9 @@ export class ChecklistItemDto {
 export class ChecklistDto {
   @ApiProperty({ format: 'uuid' })
   applicationId!: string;
+
+  @ApiProperty({ example: 'Synthetic Applicant Eleven' })
+  displayName!: string;
 
   @ApiProperty({ description: 'True when every item passed' })
   ready!: boolean;
@@ -205,6 +223,7 @@ export class BookingsController {
       ...toBookingDto(booking),
       displayName: c.displayName,
       amount: formatMoney(c.amount),
+      tenorMonths: c.tenorMonths,
     }));
   }
 
