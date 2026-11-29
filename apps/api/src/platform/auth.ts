@@ -118,6 +118,9 @@ export const CurrentChannel = createParamDecorator(
     ctx.switchToHttp().getRequest<AuthRequest>().channel!,
 );
 
+export const simulatedIdentityEnabled = () =>
+  process.env.IDENTITY_MODE === 'simulated' && process.env.NODE_ENV !== 'production';
+
 export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 @Injectable()

@@ -9,5 +9,6 @@ export {
   Roles,
   STAFF_ROLES,
   StaffOrChannel,
+  simulatedIdentityEnabled,
 } from './auth';
 export type { ChannelPrincipal, StaffPrincipal, StaffRole } from './auth';

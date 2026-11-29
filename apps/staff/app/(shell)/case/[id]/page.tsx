@@ -4,6 +4,7 @@ import { Card } from '@/components/card';
 import { PageHeader } from '@/components/page-header';
 import { RecommendDialog } from '@/components/recommend-dialog';
 import { RequestDocumentsDialog } from '@/components/request-documents-dialog';
+import { SimulatedBorrowerCard } from '@/components/simulated-borrower-card';
 import { StagePill } from '@/components/stage-pill';
 import { authed } from '@/lib/api';
 import type { components } from '@/lib/api-types';
@@ -150,6 +151,10 @@ export default async function CaseView({ params }: PageProps<'/case/[id]'>) {
         </div>
         <div className="grid min-w-0 gap-3.5">
           <NextAction c={c} officer={roles.includes('officer')} />
+          {c.simulatedBorrowerAction &&
+            roles.some((r) => r === 'branch' || r === 'officer' || r === 'approver') && (
+              <SimulatedBorrowerCard caseId={c.id} action={c.simulatedBorrowerAction} />
+            )}
           <DocumentsCard docs={docs.data} />
           <Card title="Activity history">
             <ul>

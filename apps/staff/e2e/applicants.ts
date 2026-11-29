@@ -1,10 +1,11 @@
 import { expect, type APIRequestContext } from '@playwright/test';
 import { apiUrl, channelClient } from '../playwright.config';
 
-export async function signedApplicant(
+async function submittedPrime(
   request: APIRequestContext,
+  fullName: string,
   disbursementAccountRef = 'SYN-ACCT-F1-0001',
-): Promise<string> {
+) {
   const token = await request.post(`${apiUrl}/v1/oauth/token`, {
     form: {
       grant_type: 'client_credentials',
@@ -17,7 +18,6 @@ export async function signedApplicant(
     Authorization: `Bearer ${(await token.json()).access_token}`,
     'X-Customer-Ref': 'SYN-F1-PRIME',
   };
-  const fullName = `Synthetic Booking Applicant ${Date.now()}`;
   const submitted = await request.post(`${apiUrl}/v1/applications`, {
     headers,
     data: {
@@ -36,7 +36,15 @@ export async function signedApplicant(
     },
   });
   expect(submitted.status()).toBe(201);
-  const id = (await submitted.json()).id as string;
+  return { id: (await submitted.json()).id as string, headers };
+}
+
+export async function signedApplicant(
+  request: APIRequestContext,
+  disbursementAccountRef = 'SYN-ACCT-F1-0001',
+): Promise<string> {
+  const fullName = `Synthetic Booking Applicant ${Date.now()}`;
+  const { id, headers } = await submittedPrime(request, fullName, disbursementAccountRef);
   const accept = { acknowledged: true, disclosureVersion: 'TIL-PH-2026.1', channel: 'mobile' };
   await expect
     .poll(
@@ -57,6 +65,19 @@ export async function signedApplicant(
       { timeout: 15_000 },
     )
     .toBeLessThan(300);
+  return fullName;
+}
+
+export async function offeredApplicant(request: APIRequestContext): Promise<string> {
+  const fullName = `Synthetic Offered Applicant ${Date.now()}`;
+  const { id, headers } = await submittedPrime(request, fullName);
+  await expect
+    .poll(
+      async () =>
+        (await request.get(`${apiUrl}/v1/applications/${id}/offer`, { headers })).status(),
+      { timeout: 15_000 },
+    )
+    .toBe(200);
   return fullName;
 }
 

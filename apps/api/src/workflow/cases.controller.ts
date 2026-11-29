@@ -38,7 +38,7 @@ import {
 } from '../decisioning';
 import { CONSENT_TYPES, IntakeService, type ApplicationRecord, type ConsentType } from '../intake';
 import type { ProviderMode } from '../integration-hub';
-import { CurrentStaff, Roles, type StaffPrincipal } from '../platform';
+import { CurrentStaff, Roles, simulatedIdentityEnabled, type StaffPrincipal } from '../platform';
 import {
   APPROVAL_ACTIONS,
   CASE_STAGES,
@@ -56,7 +56,15 @@ import {
   type ReasonCode,
   type RecommendationDecision,
 } from './case.entity';
-import { CASE_STATUSES, CasesService, type CaseStatus, type CaseView } from './cases.service';
+import {
+  CASE_STATUSES,
+  CasesService,
+  SIMULATED_ACTIONS,
+  simulatedActionFor,
+  type CaseStatus,
+  type CaseView,
+  type SimulatedAction,
+} from './cases.service';
 
 const CHANNELS = [
   'mobile',
@@ -479,6 +487,14 @@ export class CaseDetailDto extends CaseDto {
     description: 'The open document request; null when none is open',
   })
   documentRequest!: CaseDocumentRequestDto | null;
+
+  @ApiProperty({
+    enum: SIMULATED_ACTIONS,
+    nullable: true,
+    description:
+      'The borrower step staff may simulate now; null when none applies or simulation is off (outside simulated identity, or in production)',
+  })
+  simulatedBorrowerAction!: SimulatedAction | null;
 }
 
 export const toDto = (c: CaseView): CaseDto => ({
@@ -629,6 +645,7 @@ export class CasesController {
       decision: decision && toDecision(decision, bands),
       recommendation: c.recommendation && toRecommendation(c.recommendation),
       documentRequest: c.documentRequest && toDocumentRequest(c.documentRequest),
+      simulatedBorrowerAction: simulatedIdentityEnabled() ? simulatedActionFor(c) : null,
     };
   }
 

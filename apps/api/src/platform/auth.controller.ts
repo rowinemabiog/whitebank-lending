@@ -32,6 +32,7 @@ import {
   type StaffPrincipal,
   type StaffRole,
   hashToken,
+  simulatedIdentityEnabled,
 } from './auth';
 import { StaffSession, StaffUser } from './staff-identity.entity';
 import { Tenant } from './tenant.entity';
@@ -80,8 +81,7 @@ export class StaffProfileDto extends SimulatedUserDto {
 }
 
 const requireSimulatedIdentity = () => {
-  if (process.env.IDENTITY_MODE !== 'simulated' || process.env.NODE_ENV === 'production')
-    throw new ForbiddenException('Simulated sign-in is disabled');
+  if (!simulatedIdentityEnabled()) throw new ForbiddenException('Simulated sign-in is disabled');
 };
 
 @ApiTags('auth')

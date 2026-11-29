@@ -150,7 +150,12 @@ export function statementWorld() {
     };
   };
 
-  const submitted = async (t: Tenant, customerRef: string, stage: Case['stage']) => {
+  const submitted = async (
+    t: Tenant,
+    customerRef: string,
+    stage: Case['stage'],
+    channel = 'web',
+  ) => {
     const f1 = customerRef === 'SYN-F1-PRIME';
     const res = await http()
       .post('/v1/applications')
@@ -166,7 +171,7 @@ export function statementWorld() {
           birthDate: f1 ? '1995-01-01' : `${new Date().getUTCFullYear() - 27}-01-01`,
         },
         disbursementAccountRef: 'SYN-ACCT-0057',
-        channel: 'web',
+        channel,
         consents: [
           { type: 'credit_check', termsVersion: 'CC-2026.1' },
           { type: 'data_processing', termsVersion: 'DP-2026.1' },
