@@ -271,6 +271,29 @@ describe('platform-staff-identity', () => {
     });
   });
 
+  it('Demo seed runs again after the seeded cases move on', async () => {
+    await withFreshDb(async (fresh) => {
+      await seedDemoData(fresh);
+      const names = [
+        'Synthetic Applicant Eleven',
+        'Synthetic Applicant Three',
+        'Synthetic Applicant Two',
+      ];
+      await fresh.query(`UPDATE "cases" SET "stage" = 'disbursed' WHERE "display_name" = ANY($1)`, [
+        names,
+      ]);
+
+      await seedDemoData(fresh);
+
+      expect(
+        await fresh.query(
+          `SELECT "display_name", "stage" FROM "cases" WHERE "display_name" = ANY($1) ORDER BY 1`,
+          [names],
+        ),
+      ).toEqual(names.map((display_name) => ({ display_name, stage: 'disbursed' })));
+    });
+  });
+
   it('Removing demo personas leaves other tenants unchanged', async () => {
     await withFreshDb(async (fresh) => {
       await seedDemoData(fresh);
