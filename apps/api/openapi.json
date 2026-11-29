@@ -685,10 +685,73 @@
             "description": "The tenant has no case with this id"
           },
           "409": {
-            "description": "The case is not in review"
+            "description": "The case is not in review, or is waiting for the borrower's documents"
           },
           "422": {
             "description": "Terms missing or not allowed for the decision, an approval that is not the requested terms, terms outside the product's limits, or an override without a reason code"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/v1/cases/{id}/document-requests": {
+      "post": {
+        "operationId": "CasesController_requestDocuments_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestDocumentsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDocumentRequestDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "id is not a UUID, or the document type is unknown"
+          },
+          "401": {
+            "description": "Missing, invalid, expired or signed-out token"
+          },
+          "403": {
+            "description": "Only officers request documents\n\nThe signed-in user holds no role this route allows"
+          },
+          "404": {
+            "description": "The tenant has no case with this id"
+          },
+          "409": {
+            "description": "The case is not in review, or a request is already open"
           }
         },
         "security": [
@@ -1020,6 +1083,100 @@
         ],
         "tags": [
           "cases"
+        ]
+      }
+    },
+    "/v1/applications/{id}/documents": {
+      "post": {
+        "operationId": "StatementsController_upload_v1",
+        "parameters": [
+          {
+            "name": "X-Customer-Ref",
+            "in": "header",
+            "description": "The borrower's customer reference: 1-64 letters, digits, - or _",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "type",
+                  "files"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "bank_statements"
+                    ]
+                  },
+                  "files": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "description": "PDF, JPEG or PNG, at most 5 MB each"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Stored; the request is closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadedDocumentsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Type missing or unknown, no file, or more than 3 files"
+          },
+          "401": {
+            "description": "Missing, invalid or expired token"
+          },
+          "403": {
+            "description": "The token is a staff token"
+          },
+          "404": {
+            "description": "Not this tenant's and this borrower's application"
+          },
+          "409": {
+            "description": "No document request is open for the application"
+          },
+          "422": {
+            "description": "A file is not a PDF, JPEG or PNG, or is over 5 MB"
+          }
+        },
+        "security": [
+          {
+            "channel": []
+          }
+        ],
+        "tags": [
+          "documents"
         ]
       }
     },
@@ -2654,6 +2811,45 @@
           "recommendedAt"
         ]
       },
+      "CaseDocumentRequestDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "documentType": {
+            "type": "string",
+            "enum": [
+              "bank_statements"
+            ],
+            "description": "bank_statements: the last 3 months"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "fulfilled"
+            ]
+          },
+          "requestedBy": {
+            "type": "string",
+            "example": "Paolo Tan",
+            "description": "The requesting officer's display name"
+          },
+          "requestedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "documentType",
+          "status",
+          "requestedBy",
+          "requestedAt"
+        ]
+      },
       "CaseDetailDto": {
         "type": "object",
         "properties": {
@@ -2761,6 +2957,16 @@
                 "$ref": "#/components/schemas/CaseRecommendationDto"
               }
             ]
+          },
+          "documentRequest": {
+            "nullable": true,
+            "description": "The open document request; null when none is open",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CaseDocumentRequestDto"
+              }
+            ]
           }
         },
         "required": [
@@ -2779,7 +2985,8 @@
           "activity",
           "application",
           "decision",
-          "recommendation"
+          "recommendation",
+          "documentRequest"
         ]
       },
       "RecommendCaseDto": {
@@ -2827,6 +3034,21 @@
         "required": [
           "decision",
           "rationale"
+        ]
+      },
+      "RequestDocumentsDto": {
+        "type": "object",
+        "properties": {
+          "documentType": {
+            "type": "string",
+            "enum": [
+              "bank_statements"
+            ],
+            "example": "bank_statements"
+          }
+        },
+        "required": [
+          "documentType"
         ]
       },
       "OfferAcceptanceDto": {
@@ -2999,7 +3221,8 @@
             "type": "string",
             "enum": [
               "review_offer",
-              "sign_agreement"
+              "sign_agreement",
+              "upload_bank_statements"
             ],
             "example": "review_offer"
           },
@@ -3210,6 +3433,151 @@
           "content"
         ]
       },
+      "UploadedDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "documentType": {
+            "type": "string",
+            "enum": [
+              "bank_statements"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "example": "statement-2026-10.pdf"
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "application/pdf",
+              "image/jpeg",
+              "image/png"
+            ],
+            "description": "From the file's signature"
+          },
+          "size": {
+            "type": "integer",
+            "example": 48213,
+            "description": "Bytes"
+          },
+          "sha256": {
+            "type": "string",
+            "description": "SHA-256 of the content, 64 hex characters"
+          },
+          "uploadedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "documentType",
+          "name",
+          "contentType",
+          "size",
+          "sha256",
+          "uploadedAt"
+        ]
+      },
+      "ObligationDto": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "example": "Credit card payment"
+          },
+          "monthlyAmount": {
+            "type": "string",
+            "example": "6000.00",
+            "description": "A decimal string"
+          }
+        },
+        "required": [
+          "description",
+          "monthlyAmount"
+        ]
+      },
+      "StatementAnalysisDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "analysed",
+              "no_analysis",
+              "unavailable"
+            ]
+          },
+          "providerMode": {
+            "type": "string",
+            "enum": [
+              "simulated",
+              "sandbox",
+              "live"
+            ],
+            "nullable": true,
+            "description": "Null when unavailable; anything but live is not real data"
+          },
+          "unavailableReason": {
+            "type": "string",
+            "nullable": true,
+            "example": "outage"
+          },
+          "analysedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "averageMonthlySalaryCredit": {
+            "type": "string",
+            "nullable": true,
+            "example": "54800.00"
+          },
+          "monthsCovered": {
+            "type": "integer",
+            "nullable": true,
+            "example": 3
+          },
+          "monthsWithSalaryCredit": {
+            "type": "integer",
+            "nullable": true,
+            "example": 3
+          },
+          "recurringObligations": {
+            "nullable": true,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ObligationDto"
+            }
+          },
+          "averageDailyBalance": {
+            "type": "string",
+            "nullable": true,
+            "example": "18450.00",
+            "description": "May be negative"
+          },
+          "returnedItems": {
+            "type": "integer",
+            "nullable": true,
+            "example": 0
+          }
+        },
+        "required": [
+          "outcome",
+          "providerMode",
+          "unavailableReason",
+          "analysedAt",
+          "averageMonthlySalaryCredit",
+          "monthsCovered",
+          "monthsWithSalaryCredit",
+          "recurringObligations",
+          "averageDailyBalance",
+          "returnedItems"
+        ]
+      },
       "CaseDocumentsDto": {
         "type": "object",
         "properties": {
@@ -3229,11 +3597,44 @@
                 "$ref": "#/components/schemas/SignatureCertificateDto"
               }
             ]
+          },
+          "uploads": {
+            "description": "The borrower's uploads, oldest first, without their content",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UploadedDocumentDto"
+            }
+          },
+          "statementAnalysis": {
+            "nullable": true,
+            "description": "The latest statement analysis; null before any upload",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StatementAnalysisDto"
+              }
+            ]
           }
         },
         "required": [
           "documents",
-          "certificate"
+          "certificate",
+          "uploads",
+          "statementAnalysis"
+        ]
+      },
+      "UploadedDocumentsDto": {
+        "type": "object",
+        "properties": {
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UploadedDocumentDto"
+            }
+          }
+        },
+        "required": [
+          "documents"
         ]
       },
       "ReadyCaseDto": {

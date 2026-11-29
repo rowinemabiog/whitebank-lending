@@ -60,7 +60,22 @@ export async function signedApplicant(
   return fullName;
 }
 
+export interface Referred {
+  name: string;
+  applicationId: string;
+  caseId: string;
+  borrower: Record<string, string>;
+  officer: Record<string, string>;
+}
+
 export async function referredApplicant(request: APIRequestContext): Promise<string> {
+  return (await referredApplication(request)).name;
+}
+
+export async function referredApplication(
+  request: APIRequestContext,
+  customerRef = 'SYN-F2-THIN',
+): Promise<Referred> {
   const token = await request.post(`${apiUrl}/v1/oauth/token`, {
     form: {
       grant_type: 'client_credentials',
@@ -69,18 +84,19 @@ export async function referredApplicant(request: APIRequestContext): Promise<str
     },
   });
   expect(token.status()).toBe(200);
-  const fullName = `Synthetic Referred Applicant ${Date.now()}`;
+  const borrower = {
+    Authorization: `Bearer ${(await token.json()).access_token}`,
+    'X-Customer-Ref': customerRef,
+  };
+  const name = `Synthetic Referred Applicant ${Date.now()}`;
   const submitted = await request.post(`${apiUrl}/v1/applications`, {
-    headers: {
-      Authorization: `Bearer ${(await token.json()).access_token}`,
-      'X-Customer-Ref': 'SYN-F2-THIN',
-    },
+    headers: borrower,
     data: {
       productCode: 'PL',
       amount: '200000.00',
       tenorMonths: 36,
       declaredMonthlyIncome: '56000.00',
-      applicant: { fullName, birthDate: `${new Date().getUTCFullYear() - 27}-01-01` },
+      applicant: { fullName: name, birthDate: `${new Date().getUTCFullYear() - 27}-01-01` },
       disbursementAccountRef: 'SYN-ACCT-F2-0001',
       channel: 'web',
       consents: [
@@ -91,21 +107,49 @@ export async function referredApplicant(request: APIRequestContext): Promise<str
     },
   });
   expect(submitted.status()).toBe(201);
+  const applicationId = (await submitted.json()).id as string;
   const session = await request.post(`${apiUrl}/v1/auth/sessions`, {
     data: { username: 'officer' },
   });
-  const headers = { Authorization: `Bearer ${(await session.json()).token}` };
+  const officer = { Authorization: `Bearer ${(await session.json()).token}` };
+  let caseId = '';
   await expect
     .poll(
       async () => {
-        const cases = (await (await request.get(`${apiUrl}/v1/cases`, { headers })).json()) as {
-          displayName: string;
-          stage: string;
-        }[];
-        return cases.find((c) => c.displayName === fullName)?.stage;
+        const cases = (await (
+          await request.get(`${apiUrl}/v1/cases`, { headers: officer })
+        ).json()) as { id: string; displayName: string; stage: string }[];
+        const c = cases.find((x) => x.displayName === name);
+        caseId = c?.id ?? '';
+        return c?.stage;
       },
       { timeout: 15_000 },
     )
     .toBe('review');
-  return fullName;
+  return { name, applicationId, caseId, borrower, officer };
+}
+
+export async function requestedStatements(request: APIRequestContext, r: Referred) {
+  const requested = await request.post(`${apiUrl}/v1/cases/${r.caseId}/document-requests`, {
+    headers: r.officer,
+    data: { documentType: 'bank_statements' },
+  });
+  expect(requested.status()).toBe(201);
+}
+
+export async function uploadedStatements(request: APIRequestContext, r: Referred, files = 3) {
+  await requestedStatements(request, r);
+  const form = new FormData();
+  form.append('type', 'bank_statements');
+  for (let i = 1; i <= files; i++)
+    form.append(
+      'files',
+      new Blob([`%PDF-1.4 synthetic statement ${i}`], { type: 'application/pdf' }),
+      `statement-${i}.pdf`,
+    );
+  const uploaded = await request.post(`${apiUrl}/v1/applications/${r.applicationId}/documents`, {
+    headers: r.borrower,
+    multipart: form,
+  });
+  expect(uploaded.status()).toBe(201);
 }

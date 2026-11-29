@@ -6,7 +6,7 @@ import {
   OnModuleInit,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { DataSource, In, Not, type FindOptionsWhere } from 'typeorm';
+import { DataSource, In, Not, type EntityManager, type FindOptionsWhere } from 'typeorm';
 import { EventBus, type DomainEvent, type EventName } from '../common/events';
 import { Decimal, formatAmount } from '../common/money';
 import { DecisionsService } from '../decisioning';
@@ -15,11 +15,13 @@ import { ProductsService } from '../products';
 import {
   Case,
   CaseActivity,
+  CaseDocumentRequest,
   CaseRecommendation,
   CLOSED_STAGES,
   REASON_CODES,
   type CaseChannel,
   type CaseStage,
+  type DocumentType,
   type ReasonCode,
   type RecommendationDecision,
 } from './case.entity';
@@ -31,6 +33,7 @@ export type CaseView = Case & { productName: string };
 export type CaseDetail = CaseView & {
   activity: CaseActivity[];
   recommendation: CaseRecommendation | null;
+  documentRequest: CaseDocumentRequest | null;
 };
 
 export interface RecommendInput {
@@ -44,6 +47,16 @@ export interface RecommendInput {
 /** Fixed openings the staff page matches to pick its alert (design decision 11). */
 export const NEEDS_REASON = 'This differs from the AI recommendation';
 export const OUTSIDE_LIMITS = "Outside the product's limits";
+
+const NO_OPEN_REQUEST = 'No document request is open for this application';
+
+const REQUEST_ACTIONS: Record<DocumentType, string> = {
+  bank_statements: 'Requested bank statements, 3 months',
+};
+
+const notInReview = (stage: CaseStage) =>
+  new ConflictException(`The case is in ${stage}, not review`);
+const waiting = () => new ConflictException("The case is waiting for the borrower's documents");
 
 const wholePesos = (d: Decimal) => `₱${formatAmount(d).split('.')[0]}`;
 
@@ -198,8 +211,6 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
   ): Promise<CaseRecommendation | null> {
     const c = await this.db.getRepository(Case).findOneBy({ tenantId: staff.tenantId, id: caseId });
     if (!c) return null;
-    const notInReview = (stage: CaseStage) =>
-      new ConflictException(`The case is in ${stage}, not review`);
     if (c.stage !== 'review') throw notInReview(c.stage);
 
     const priced = input.decision !== 'decline';
@@ -243,6 +254,7 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
         lock: { mode: 'pessimistic_write' },
       });
       if (locked!.stage !== 'review') throw notInReview(locked!.stage);
+      if (await this.openRequestOf(tx, c)) throw waiting();
       const now = new Date();
       const rec = await tx.save(
         tx.create(CaseRecommendation, {
@@ -277,6 +289,93 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
         eventId: null,
       });
       return rec;
+    });
+  }
+
+  requestDocuments(
+    staff: StaffPrincipal,
+    caseId: string,
+    documentType: DocumentType,
+  ): Promise<CaseDocumentRequest | null> {
+    return this.db.transaction(async (tx) => {
+      const c = await tx.findOne(Case, {
+        where: { tenantId: staff.tenantId, id: caseId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!c) return null;
+      if (c.stage !== 'review') throw notInReview(c.stage);
+      if (await this.openRequestOf(tx, c)) throw waiting();
+      const now = new Date();
+      const request = await tx.save(
+        tx.create(CaseDocumentRequest, {
+          tenantId: c.tenantId,
+          caseId: c.id,
+          documentType,
+          status: 'open',
+          requestedByUserId: staff.userId,
+          requestedByName: staff.displayName,
+          createdAt: now,
+          fulfilledAt: null,
+        }),
+      );
+      await this.note(tx, c, staff.displayName, REQUEST_ACTIONS[documentType], now);
+      return request;
+    });
+  }
+
+  async openRequest(
+    tenantId: string,
+    applicationId: string,
+  ): Promise<{ id: string; documentType: DocumentType } | null> {
+    const c = await this.db.getRepository(Case).findOneBy({ tenantId, applicationId });
+    const r = c && (await this.openRequestOf(this.db.manager, c));
+    return r ? { id: r.id, documentType: r.documentType } : null;
+  }
+
+  fulfilRequest<T>(
+    tenantId: string,
+    applicationId: string,
+    systemAction: string,
+    storeInSameTransaction: (tx: EntityManager, requestId: string) => Promise<T>,
+  ): Promise<T> {
+    return this.db.transaction(async (tx) => {
+      const c = await tx.findOne(Case, {
+        where: { tenantId, applicationId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      const request = c?.stage === 'review' && (await this.openRequestOf(tx, c));
+      if (!request) throw new ConflictException(NO_OPEN_REQUEST);
+      const result = await storeInSameTransaction(tx, request.id);
+      const now = new Date();
+      await tx.update(
+        CaseDocumentRequest,
+        { id: request.id, tenantId },
+        { status: 'fulfilled', fulfilledAt: now },
+      );
+      await this.note(tx, c!, c!.displayName, 'Uploaded bank statements in the app', now);
+      await this.note(tx, c!, 'System', systemAction, now);
+      return result;
+    });
+  }
+
+  private openRequestOf(tx: EntityManager, c: Case) {
+    return tx.findOneBy(CaseDocumentRequest, {
+      tenantId: c.tenantId,
+      caseId: c.id,
+      status: 'open',
+    });
+  }
+
+  private note(tx: EntityManager, c: Case, actor: string, action: string, occurredAt: Date) {
+    return tx.insert(CaseActivity, {
+      tenantId: c.tenantId,
+      caseId: c.id,
+      actor,
+      action,
+      occurredAt,
+      stageBefore: c.stage,
+      stageAfter: c.stage,
+      eventId: null,
     });
   }
 
@@ -315,7 +414,7 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
   async get(tenantId: string, id: string): Promise<CaseDetail | null> {
     const c = await this.db.getRepository(Case).findOneBy({ tenantId, id });
     if (!c) return null;
-    const [activity, recommendation, name] = await Promise.all([
+    const [activity, recommendation, documentRequest, name] = await Promise.all([
       this.db.getRepository(CaseActivity).find({
         where: { tenantId, caseId: id },
         order: { occurredAt: 'ASC', id: 'ASC' },
@@ -324,9 +423,10 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
         where: { tenantId, caseId: id },
         order: { createdAt: 'DESC', id: 'DESC' },
       }),
+      this.openRequestOf(this.db.manager, c),
       this.productName(tenantId),
     ]);
-    return { ...c, productName: name(c.productCode), activity, recommendation };
+    return { ...c, productName: name(c.productCode), activity, recommendation, documentRequest };
   }
 
   // ponytail: latest version's name; getVersion per case if names start changing between versions.

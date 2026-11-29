@@ -251,6 +251,49 @@ describe('self-service-application-status', () => {
     expect(res.body).toEqual({ applicationId, ...IN_REVIEW });
   });
 
+  it('An open document request asks the borrower to upload statements', async () => {
+    const { tenantId, token } = await tenant();
+    const borrower = { token, customerRef: 'SYN-F2-THIN' };
+    const applicationId = await submit(borrower, {
+      ...applicationBody('200000.00', 36),
+      declaredMonthlyIncome: '56000.00',
+      applicant: { fullName: 'Synthetic Referred Applicant', birthDate: '1999-01-01' },
+    });
+    const c = await waitFor(async () => {
+      const found = await caseStage(tenantId, applicationId);
+      return found?.stage === 'review' ? found : null;
+    });
+    const username = `u-${randomUUID()}`;
+    await db.getRepository(StaffUser).insert({
+      tenantId,
+      username,
+      displayName: 'Synthetic Officer One',
+      title: 'Loan officer',
+      unit: 'Synthetic unit',
+      roles: ['officer'],
+    });
+    const staff = (await http().post('/v1/auth/sessions').send({ username })).body.token as string;
+    const requested = await http()
+      .post(`/v1/cases/${c.id}/document-requests`)
+      .auth(staff, { type: 'bearer' })
+      .send({ documentType: 'bank_statements' });
+    expect(requested.status).toBe(201);
+
+    const res = await getStatus(borrower, applicationId);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      applicationId,
+      stage: 'in_review',
+      message: 'We need a few more documents to review your application.',
+      nextAction: {
+        code: 'upload_bank_statements',
+        label: 'Upload your last 3 months of bank statements',
+      },
+      reasons: [],
+    });
+  });
+
   it('An accepted offer moves the status through to disbursed', async () => {
     const { tenantId, borrower, applicationId } = await approvedF1();
     await waitFor(

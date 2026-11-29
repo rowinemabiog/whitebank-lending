@@ -204,3 +204,52 @@ export class CaseRecommendation {
   ])
   case?: Case;
 }
+
+export const DOCUMENT_TYPES = ['bank_statements'] as const;
+export type DocumentType = (typeof DOCUMENT_TYPES)[number];
+export const DOCUMENT_REQUEST_STATUSES = ['open', 'fulfilled'] as const;
+export type DocumentRequestStatus = (typeof DOCUMENT_REQUEST_STATUSES)[number];
+
+@Entity('case_document_requests')
+@Index('UQ_case_document_requests_open', ['tenantId', 'caseId'], {
+  unique: true,
+  where: `status = 'open'`,
+})
+@Check('CHK_case_document_requests_type', `document_type IN (${list(DOCUMENT_TYPES)})`)
+@Check('CHK_case_document_requests_status', `status IN (${list(DOCUMENT_REQUEST_STATUSES)})`)
+@Check('CHK_case_document_requests_fulfilled', `(fulfilled_at IS NULL) = (status = 'open')`)
+export class CaseDocumentRequest {
+  @PrimaryGeneratedColumn('uuid')
+  id!: string;
+
+  @Column({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string;
+
+  @Column({ name: 'case_id', type: 'uuid' })
+  caseId!: string;
+
+  @Column({ name: 'document_type', type: 'text' })
+  documentType!: DocumentType;
+
+  @Column({ type: 'text' })
+  status!: DocumentRequestStatus;
+
+  @Column({ name: 'requested_by_user_id', type: 'uuid' })
+  requestedByUserId!: string;
+
+  @Column({ name: 'requested_by_name', type: 'text' })
+  requestedByName!: string;
+
+  @Column({ name: 'created_at', type: 'timestamptz', default: () => 'now()' })
+  createdAt!: Date;
+
+  @Column({ name: 'fulfilled_at', type: 'timestamptz', nullable: true })
+  fulfilledAt!: Date | null;
+
+  @ManyToOne(() => Case, { onDelete: 'CASCADE' })
+  @JoinColumn([
+    { name: 'case_id', referencedColumnName: 'id' },
+    { name: 'tenant_id', referencedColumnName: 'tenantId' },
+  ])
+  case?: Case;
+}

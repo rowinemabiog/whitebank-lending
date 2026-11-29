@@ -280,6 +280,19 @@ describe('workflow-recommendation', () => {
     expect(await stageOf(two)).toBe('review');
   });
 
+  it('A case waiting for documents returns 409 on recommend', async () => {
+    const { token, c } = await setup();
+    const requested = await request(app.getHttpServer())
+      .post(`/v1/cases/${c.id}/document-requests`)
+      .auth(token, { type: 'bearer' })
+      .send({ documentType: 'bank_statements' });
+    expect(requested.status).toBe(201);
+
+    expectProblem(await recommend(c.id, token, COUNTER), 409);
+    expect(await stageOf(c)).toBe('review');
+    expect(await recommendationsOf(c)).toBe(0);
+  });
+
   it('A case not in review returns 409', async () => {
     const { token, c } = await setup();
     expect((await recommend(c.id, token, COUNTER)).status).toBe(201);

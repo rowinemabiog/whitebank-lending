@@ -11,6 +11,12 @@
 - **THEN** the response is 201 with 3 documents, each with document type `bank_statements`, content type `application/pdf`, its size and the SHA-256 of its content
 - **AND** the case has no open request, and the borrower's status has no next action
 
+#### Scenario: A malformed upload is refused and nothing is stored
+
+- **GIVEN** the tenant's `PL` product version 1 and rule set version 1, every provider runs in simulated mode, and an officer requested bank statements on borrower `SYN-F2-THIN`'s referred application
+- **WHEN** the borrower uploads 4 PDF files, then no file, then one PDF as type `payslip`
+- **THEN** each response is a 400 problem, no document is stored for the application, and the request is still open
+
 ### Requirement: Only PDF, JPEG or PNG files up to 5 MB are accepted (LND-DOC-001)
 
 Each file SHALL be a PDF, JPEG or PNG judged by its content's file signature, not its name or declared content type, and SHALL be at most 5 MB (5,242,880 bytes). An upload with any other file SHALL get a 422 problem naming the reason, store none of its files and leave the request open.
@@ -49,13 +55,19 @@ An upload for an application whose case has no open request SHALL get a 409 prob
 
 ### Requirement: The upload is analysed and the result stored (LND-DOC-007)
 
-After the files are stored, the system SHALL ask the statement analysis provider to analyse them for the application's customer reference, and SHALL store the result on the case: analysed (with its figures and provider mode), no analysis (with its provider mode), or unavailable (with the unavailable reason). A provider failure SHALL NOT fail the upload: it SHALL still answer 201 and keep the files.
+Before the upload is stored, the system SHALL ask the statement analysis provider to analyse the files for the application's customer reference, and SHALL store the result on the case together with the files: analysed (with its figures and provider mode), no analysis (with its provider mode), or unavailable (with the unavailable reason). A provider failure SHALL NOT fail the upload: it SHALL still answer 201 and keep the files.
 
 #### Scenario: F2 statements are analysed and labelled simulated
 
 - **GIVEN** the tenant's `PL` product version 1 and rule set version 1, every provider runs in simulated mode, an officer requested bank statements on borrower `SYN-F2-THIN`'s referred application, and the borrower uploaded 3 PDF files
 - **WHEN** the officer lists the case's documents
 - **THEN** the statement analysis is analysed, labelled `simulated`, with average monthly salary credit `"54800.00"` in 3 of 3 months covered, one recurring obligation of `"6000.00"`, average daily balance `"18450.00"` and 0 returned items
+
+#### Scenario: Statements the provider cannot analyse are stored as no analysis
+
+- **GIVEN** the tenant's `PL` product version 1 and rule set version 1, every provider runs in simulated mode, and an officer requested bank statements on borrower `SYN-FRAUD-HIGH`'s referred application
+- **WHEN** the borrower uploads one PDF as `bank_statements`, and the officer lists the case's documents and opens the case detail
+- **THEN** the upload response is 201, the statement analysis is no analysis labelled `simulated`, and the last activity is `Bank statements could not be analysed` by `System`
 
 #### Scenario: An analysis outage keeps the upload
 

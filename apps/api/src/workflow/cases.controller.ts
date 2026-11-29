@@ -41,11 +41,16 @@ import type { ProviderMode } from '../integration-hub';
 import { CurrentStaff, Roles, type StaffPrincipal } from '../platform';
 import {
   CASE_STAGES,
+  DOCUMENT_REQUEST_STATUSES,
+  DOCUMENT_TYPES,
   REASON_CODE_KEYS,
   RECOMMENDATION_DECISIONS,
   type CaseChannel,
+  type CaseDocumentRequest,
   type CaseRecommendation,
   type CaseStage,
+  type DocumentRequestStatus,
+  type DocumentType,
   type ReasonCode,
   type RecommendationDecision,
 } from './case.entity';
@@ -397,6 +402,29 @@ export class CaseRecommendationDto {
   recommendedAt!: Date;
 }
 
+export class RequestDocumentsDto {
+  @ApiProperty({ enum: DOCUMENT_TYPES, example: 'bank_statements' })
+  @IsIn(DOCUMENT_TYPES)
+  documentType!: DocumentType;
+}
+
+export class CaseDocumentRequestDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ enum: DOCUMENT_TYPES, description: 'bank_statements: the last 3 months' })
+  documentType!: DocumentType;
+
+  @ApiProperty({ enum: DOCUMENT_REQUEST_STATUSES })
+  status!: DocumentRequestStatus;
+
+  @ApiProperty({ example: 'Paolo Tan', description: "The requesting officer's display name" })
+  requestedBy!: string;
+
+  @ApiProperty({ format: 'date-time' })
+  requestedAt!: Date;
+}
+
 export class CaseDetailDto extends CaseDto {
   @ApiProperty({ type: [CaseActivityDto], description: 'Oldest first' })
   activity!: CaseActivityDto[];
@@ -417,6 +445,13 @@ export class CaseDetailDto extends CaseDto {
     description: 'The latest recommendation; null when none',
   })
   recommendation!: CaseRecommendationDto | null;
+
+  @ApiProperty({
+    type: CaseDocumentRequestDto,
+    nullable: true,
+    description: 'The open document request; null when none is open',
+  })
+  documentRequest!: CaseDocumentRequestDto | null;
 }
 
 const toDto = (c: CaseView): CaseDto => ({
@@ -444,6 +479,14 @@ const toRecommendation = (r: CaseRecommendation): CaseRecommendationDto => ({
   rationale: r.rationale,
   recommendedBy: r.recommendedByName,
   recommendedAt: r.createdAt,
+});
+
+const toDocumentRequest = (r: CaseDocumentRequest): CaseDocumentRequestDto => ({
+  id: r.id,
+  documentType: r.documentType,
+  status: r.status,
+  requestedBy: r.requestedByName,
+  requestedAt: r.createdAt,
 });
 
 const CHECK_RESULT: Record<CheckCategory, (f: Facts) => string> = {
@@ -558,6 +601,7 @@ export class CasesController {
       application: application && toApplication(application),
       decision: decision && toDecision(decision, bands),
       recommendation: c.recommendation && toRecommendation(c.recommendation),
+      documentRequest: c.documentRequest && toDocumentRequest(c.documentRequest),
     };
   }
 
@@ -567,7 +611,9 @@ export class CasesController {
   @ApiBadRequestResponse({ description: 'id is not a UUID, or the body is malformed' })
   @ApiForbiddenResponse({ description: 'Only officers recommend' })
   @ApiNotFoundResponse({ description: 'The tenant has no case with this id' })
-  @ApiConflictResponse({ description: 'The case is not in review' })
+  @ApiConflictResponse({
+    description: "The case is not in review, or is waiting for the borrower's documents",
+  })
   @ApiUnprocessableEntityResponse({
     description:
       "Terms missing or not allowed for the decision, an approval that is not the requested terms, terms outside the product's limits, or an override without a reason code",
@@ -580,5 +626,22 @@ export class CasesController {
     const r = await this.cases.recommend(staff, id, body);
     if (!r) throw new NotFoundException('Case not found');
     return toRecommendation(r);
+  }
+
+  @Post(':id/document-requests')
+  @Roles('officer')
+  @ApiCreatedResponse({ type: CaseDocumentRequestDto })
+  @ApiBadRequestResponse({ description: 'id is not a UUID, or the document type is unknown' })
+  @ApiForbiddenResponse({ description: 'Only officers request documents' })
+  @ApiNotFoundResponse({ description: 'The tenant has no case with this id' })
+  @ApiConflictResponse({ description: 'The case is not in review, or a request is already open' })
+  async requestDocuments(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() { documentType }: RequestDocumentsDto,
+    @CurrentStaff() staff: StaffPrincipal,
+  ): Promise<CaseDocumentRequestDto> {
+    const r = await this.cases.requestDocuments(staff, id, documentType);
+    if (!r) throw new NotFoundException('Case not found');
+    return toDocumentRequest(r);
   }
 }
