@@ -55,7 +55,7 @@ test('Each role lands on its landing page', async ({ page }) => {
     ['Ella Reyes', '/booking'],
     ['Jun Ramos', '/collector'],
     ['Celia Ortiz', '/dash-decision'],
-    ['Diane Yu', '/audit'],
+    ['Diane Yu', '/aml'],
     ['Leo Santiago', '/products'],
   ]) {
     await signIn(page, name);
