@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { counterOfferedApplicant, referredApplication } from './applicants';
 
 async function openCase(page: Page, name: string, tab?: string) {
   await page.goto('/sign-in');
@@ -67,4 +68,32 @@ test('An undecided case says it is not decided yet', async ({ page }) => {
   ).toHaveText('Submitted');
   await expect(card(page, 'Policy rule results')).toHaveCount(0);
   await expect(card(page, 'Checks')).toHaveCount(0);
+});
+
+const facts = (page: Page, text: RegExp) => page.getByText(text);
+
+test("The case header shows a counter-offer's terms and the request", async ({ page, request }) => {
+  const name = await counterOfferedApplicant(request);
+  await openCase(page, name);
+  await expect(
+    facts(page, /^Personal loan · ₱120,000 over 36 months · requested ₱200,000$/),
+  ).toBeVisible();
+});
+
+test('A case before an offer shows its requested terms', async ({ page }) => {
+  await openCase(page, 'Synthetic Applicant One');
+  await expect(facts(page, /^Personal loan · Requested ₱150,000 over 24 months$/)).toBeVisible();
+});
+
+test('An offer equal to the request shows no requested text', async ({ page }) => {
+  await openCase(page, 'Synthetic Applicant Three');
+  await expect(facts(page, /^Personal loan · ₱150,000 over 24 months$/)).toBeVisible();
+});
+
+test('An outage case badges its unavailable checks Simulated', async ({ page, request }) => {
+  const { name } = await referredApplication(request, 'SYN-OUTAGE');
+  await openCase(page, name);
+  const bureau = card(page, 'Checks').getByRole('row').filter({ hasText: 'Credit bureau' });
+  await expect(bureau).toContainText('Simulated');
+  await expect(bureau).toContainText('Unavailable (outage)');
 });

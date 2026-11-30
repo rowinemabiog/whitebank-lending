@@ -3,7 +3,7 @@ import { PageHeader } from '@/components/page-header';
 import { StagePill } from '@/components/stage-pill';
 import { Tabs } from '@/components/tabs';
 import { authed } from '@/lib/api';
-import { CHANNELS, peso, when } from '@/lib/format';
+import { caseTerms, CHANNELS, when } from '@/lib/format';
 import { findRoute } from '@/lib/nav';
 import { getMe, requireRoute } from '@/lib/session';
 
@@ -61,31 +61,37 @@ export default async function AllApplications({ searchParams }: PageProps<'/apps
             </tr>
           </thead>
           <tbody>
-            {data.map((c) => (
-              <tr key={c.id} className="border-b border-border-s last:border-0">
-                <td className="px-4 py-3">
-                  <Link
-                    href={`/case/${c.id}`}
-                    className="block font-bold text-text-strong hover:text-gold-700"
-                  >
-                    {c.displayName}
-                  </Link>
-                  <small className="font-mono text-muted">{c.applicationId}</small>
-                </td>
-                <td className="px-4 py-3">
-                  {c.productName}
-                  <small className="block text-muted">{CHANNELS[c.channel]}</small>
-                </td>
-                <td className="px-4 py-3">
-                  <b className="block text-text-strong tabular-nums">{peso(c.amount)}</b>
-                  <small className="text-muted">{c.tenorMonths} months</small>
-                </td>
-                <td className="px-4 py-3">
-                  <StagePill stage={c.stage} />
-                </td>
-                <td className="px-4 py-3 whitespace-nowrap">{when(c.submittedAt)}</td>
-              </tr>
-            ))}
+            {data.map((c) => {
+              const t = caseTerms(c);
+              return (
+                <tr key={c.id} className="border-b border-border-s last:border-0">
+                  <td className="px-4 py-3">
+                    <Link
+                      href={`/case/${c.id}`}
+                      className="block font-bold text-text-strong hover:text-gold-700"
+                    >
+                      {c.displayName}
+                    </Link>
+                    <small className="font-mono text-muted">{c.applicationId}</small>
+                  </td>
+                  <td className="px-4 py-3">
+                    {c.productName}
+                    <small className="block text-muted">{CHANNELS[c.channel]}</small>
+                  </td>
+                  <td className="px-4 py-3">
+                    <b className="block text-text-strong tabular-nums">{t.amount}</b>
+                    <small className="text-muted">
+                      {t.offered ? '' : 'Requested · '}
+                      {t.tenorMonths} months{t.requested && ` · ${t.requested}`}
+                    </small>
+                  </td>
+                  <td className="px-4 py-3">
+                    <StagePill stage={c.stage} />
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">{when(c.submittedAt)}</td>
+                </tr>
+              );
+            })}
             {data.length === 0 && (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-center text-muted">

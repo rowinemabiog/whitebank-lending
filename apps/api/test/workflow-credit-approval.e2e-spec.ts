@@ -145,6 +145,23 @@ describe('workflow-credit-approval', () => {
     expect(event.payload.approvedTerms.annualRate.toFixed(2)).toBe('19.20');
   });
 
+  it("An approver's counter-offer becomes the offered terms", async () => {
+    const t = await tenant();
+    const { c } = await inApproval(t);
+    const token = await approverOf(t.tenantId);
+
+    expect((await decide(c.id, token)).status).toBe(201);
+
+    const res = await detail(c.id, token);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      amount: '200000.00',
+      tenorMonths: 36,
+      offeredAmount: '120000.00',
+      offeredTenorMonths: 36,
+    });
+  });
+
   it("An amount above the approver's limit is refused", async () => {
     const t = await tenant();
     const { c } = await inApproval(t);

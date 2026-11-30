@@ -121,8 +121,24 @@ export class CaseDto {
   @ApiProperty({ example: '150000.00', description: 'Requested amount, a decimal string' })
   amount!: string;
 
-  @ApiProperty({ type: 'integer', example: 24 })
+  @ApiProperty({ type: 'integer', example: 24, description: 'Requested tenor' })
   tenorMonths!: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '120000.00',
+    description: 'Offered amount, a decimal string; null until an offer exists',
+  })
+  offeredAmount!: string | null;
+
+  @ApiProperty({
+    type: 'integer',
+    nullable: true,
+    example: 36,
+    description: 'Offered tenor; null until an offer exists',
+  })
+  offeredTenorMonths!: number | null;
 
   @ApiProperty({ enum: CHANNELS, example: 'mobile' })
   channel!: CaseChannel;
@@ -246,7 +262,8 @@ export class CaseCheckDto {
   @ApiProperty({
     enum: PROVIDER_MODES,
     nullable: true,
-    description: 'Null when the provider was unavailable; anything but live is not real data',
+    description:
+      'The configured mode, also when the provider was unavailable; null for an unavailable check decided before modes were kept. Anything but live is not real data',
   })
   providerMode!: ProviderMode | null;
 
@@ -509,6 +526,8 @@ export const toDto = (c: CaseView): CaseDto => ({
   productName: c.productName,
   amount: formatMoney(c.amount),
   tenorMonths: c.tenorMonths,
+  offeredAmount: c.offeredAmount && formatMoney(c.offeredAmount),
+  offeredTenorMonths: c.offeredTenorMonths,
   channel: c.channel,
   stage: c.stage,
   submittedAt: c.submittedAt,
@@ -558,7 +577,12 @@ const checkRows = (checks: Checks, facts: Facts): CaseCheckDto[] =>
           result: CHECK_RESULT[category](facts),
           unavailableReason: null,
         }
-      : { category, providerMode: null, result: null, unavailableReason: c.reason };
+      : {
+          category,
+          providerMode: (c.providerMode as ProviderMode | undefined) ?? null,
+          result: null,
+          unavailableReason: c.reason,
+        };
   });
 
 const toApplication = (a: ApplicationRecord): CaseApplicationDto => ({

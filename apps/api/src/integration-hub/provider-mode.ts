@@ -13,6 +13,9 @@ export function resolveMode(envVar: string): ProviderMode {
   return (mode as ProviderMode | undefined) ?? 'simulated';
 }
 
+export const configuredMode = (category: string): ProviderMode =>
+  resolveMode(`${category.toUpperCase().replaceAll('-', '_')}_MODE`);
+
 export function timeoutMs(envVar: string): number {
   const value = process.env[envVar];
   if (value === undefined) return 5000;

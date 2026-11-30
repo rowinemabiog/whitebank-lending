@@ -41,3 +41,22 @@ const dayFormat = new Intl.DateTimeFormat('en-PH', {
 });
 /** A `YYYY-MM-DD` date, as written, with no time-zone shift. */
 export const day = (date: string) => dayFormat.format(new Date(`${date}T00:00:00Z`));
+
+type CaseTerms = Pick<
+  components['schemas']['CaseDto'],
+  'amount' | 'tenorMonths' | 'offeredAmount' | 'offeredTenorMonths'
+>;
+export function caseTerms(c: CaseTerms) {
+  if (c.offeredAmount === null || c.offeredTenorMonths === null)
+    return { amount: peso(c.amount), tenorMonths: c.tenorMonths, offered: false, requested: null };
+  const sameTenor = c.offeredTenorMonths === c.tenorMonths;
+  const same = sameTenor && peso(c.offeredAmount) === peso(c.amount);
+  return {
+    amount: peso(c.offeredAmount),
+    tenorMonths: c.offeredTenorMonths,
+    offered: true,
+    requested: same
+      ? null
+      : `requested ${peso(c.amount)}${sameTenor ? '' : ` over ${c.tenorMonths} months`}`,
+  };
+}

@@ -5,7 +5,7 @@ import request from 'supertest';
 import { DataSource, In } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { EventBus, type DomainEvents } from '../src/common/events';
-import { money } from '../src/common/money';
+import { Decimal, money } from '../src/common/money';
 import { configureApp } from '../src/configure-app';
 import { seedDemoData } from '../src/db/seed';
 import { StaffUser } from '../src/platform/staff-identity.entity';
@@ -126,15 +126,22 @@ describe('workflow-case-tracking', () => {
     tenantId: string,
     applicationId: string,
     outcome: DomainEvents['DecisionMade']['outcome'],
+    recommendedTerms: DomainEvents['DecisionMade']['recommendedTerms'] = null,
   ) =>
     bus.publish('DecisionMade', tenantId, {
       applicationId,
       decisionRecordId: randomUUID(),
       outcome,
       grade: outcome === 'declined' ? null : 'A',
-      recommendedTerms: null,
+      recommendedTerms,
       reasonCodes: [],
     });
+
+  const terms = {
+    amount: money('150000'),
+    tenorMonths: 24,
+    annualRate: new Decimal('14.4'),
+  };
 
   const warnings = () => jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
 
@@ -186,6 +193,32 @@ describe('workflow-case-tracking', () => {
     const applicationId = await submit(tenantA);
     decide(tenantA, applicationId, 'referred');
     await waitForStage(tenantA, applicationId, 'review');
+  });
+
+  it('An approval with terms sets the offered terms', async () => {
+    const token = await officerOf(tenantA);
+    const applicationId = await submit(tenantA);
+    decide(tenantA, applicationId, 'approved', terms);
+    await waitForStage(tenantA, applicationId, 'offer');
+    const res = await get('/v1/cases', token);
+    expect(res.status).toBe(200);
+    expect(res.body.find((c: CaseBody) => c.applicationId === applicationId)).toMatchObject({
+      amount: '150000.00',
+      tenorMonths: 24,
+      offeredAmount: '150000.00',
+      offeredTenorMonths: 24,
+    });
+  });
+
+  it('A referral sets no offered terms', async () => {
+    const token = await officerOf(tenantA);
+    const applicationId = await submit(tenantA);
+    decide(tenantA, applicationId, 'referred', terms);
+    await waitForStage(tenantA, applicationId, 'review');
+    const { id } = (await caseOf(tenantA, applicationId))!;
+    const res = await get(`/v1/cases/${id}`, token);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ offeredAmount: null, offeredTenorMonths: null });
   });
 
   it('Decline closes the case', async () => {
@@ -272,9 +305,13 @@ describe('workflow-case-tracking', () => {
   it("Another tenant's event does not move the case", async () => {
     const applicationId = await submit(tenantA);
     const warn = warnings();
-    decide(tenantB, applicationId, 'approved');
+    decide(tenantB, applicationId, 'approved', terms);
     await waitFor(() => warn.mock.calls.length > 0);
-    expect((await caseOf(tenantA, applicationId))!.stage).toBe('submitted');
+    expect(await caseOf(tenantA, applicationId)).toMatchObject({
+      stage: 'submitted',
+      offeredAmount: null,
+      offeredTenorMonths: null,
+    });
     expect(await caseOf(tenantB, applicationId)).toBeNull();
   });
 

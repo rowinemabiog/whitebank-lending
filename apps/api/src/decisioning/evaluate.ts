@@ -39,7 +39,9 @@ export type CheckCategory = (typeof CHECK_CATEGORIES)[number];
 /** The normalised result of each check, Decimals as strings, as stored in the decision record. */
 export type Checks = Record<
   CheckCategory,
-  { status: 'ok'; providerMode: string; result: object } | { status: 'unavailable'; reason: string }
+  | { status: 'ok'; providerMode: string; result: object }
+  // providerMode is absent on records decided before it was kept for unavailable checks.
+  | { status: 'unavailable'; reason: string; providerMode?: string }
 >;
 
 /** What the rules and the score use. Money and ratios are decimal strings; a fact whose check was unavailable is null. */

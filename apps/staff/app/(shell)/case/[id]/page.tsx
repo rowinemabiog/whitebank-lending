@@ -9,7 +9,7 @@ import { SimulatedBorrowerCard } from '@/components/simulated-borrower-card';
 import { StagePill } from '@/components/stage-pill';
 import { authed } from '@/lib/api';
 import type { components } from '@/lib/api-types';
-import { CHANNELS, peso, pesoCentavos, when } from '@/lib/format';
+import { caseTerms, CHANNELS, peso, pesoCentavos, when } from '@/lib/format';
 import { REASONS } from '@/lib/recommendation';
 import { getMe, requireRoute } from '@/lib/session';
 
@@ -263,11 +263,12 @@ function BookedLoan({ b }: { b: Booked }) {
 }
 
 function Facts({ c }: { c: Case }) {
+  const t = caseTerms(c);
   return (
     <span className="flex flex-wrap items-center gap-x-[18px] gap-y-1.5 text-[12.5px] text-muted">
       <span>
-        <b className="text-text-strong">{c.productName}</b> · {peso(c.amount)} over {c.tenorMonths}{' '}
-        months
+        <b className="text-text-strong">{c.productName}</b> · {t.offered ? '' : 'Requested '}
+        {t.amount} over {t.tenorMonths} months{t.requested && ` · ${t.requested}`}
       </span>
       {c.application?.purpose && <span>Purpose: {c.application.purpose}</span>}
       <span>{CHANNELS[c.channel]}</span>
