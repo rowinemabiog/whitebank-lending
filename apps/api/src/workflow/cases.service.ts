@@ -149,6 +149,8 @@ export const simulatedActionFor = (c: {
 export const submittedAction = (channel: CaseChannel) =>
   `Application submitted from ${CHANNEL_TEXT[channel]}`;
 
+const offered = (t: LoanTerms) => ({ offeredAmount: t.amount, offeredTenorMonths: t.tenorMonths });
+
 type ApplicationEvent = DomainEvent<Exclude<EventName, 'ApplicationSubmitted'>>;
 
 @Injectable()
@@ -172,7 +174,10 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
         return run;
       });
     on('ApplicationSubmitted', (e) => this.open(e));
-    on('DecisionMade', (e) => this.move(e, DECISION[e.payload.outcome]));
+    on('DecisionMade', (e) => {
+      const t = e.payload.outcome === 'approved' ? e.payload.recommendedTerms : null;
+      return this.move(e, DECISION[e.payload.outcome], 'System', t && offered(t));
+    });
     on('OfferAccepted', (e) => this.move(e, { from: ['offer'], to: 'documentation' }));
     on('AgreementSigned', (e) => this.move(e, { from: ['offer', 'documentation'], to: 'booking' }));
     on('BookingSubmitted', (e) =>
@@ -229,7 +234,12 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
     });
   }
 
-  private async move(e: ApplicationEvent, { from, to }: Move, actor = 'System') {
+  private async move(
+    e: ApplicationEvent,
+    { from, to }: Move,
+    actor = 'System',
+    terms: Pick<Case, 'offeredAmount' | 'offeredTenorMonths'> | null = null,
+  ) {
     await this.db.transaction(async (tx) => {
       const c = await tx.findOne(Case, {
         where: { tenantId: e.tenantId, applicationId: e.payload.applicationId },
@@ -243,7 +253,7 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
       await tx.update(
         Case,
         { id: c.id, tenantId: c.tenantId },
-        { stage: to, updatedAt: new Date() },
+        { stage: to, updatedAt: new Date(), ...terms },
       );
       await tx.insert(CaseActivity, {
         tenantId: c.tenantId,
@@ -412,7 +422,15 @@ export class CasesService implements OnModuleInit, BeforeApplicationShutdown {
           decidedAt: now,
         },
       );
-      await tx.update(Case, { id: c.id, tenantId: c.tenantId }, { stage, updatedAt: now });
+      await tx.update(
+        Case,
+        { id: c.id, tenantId: c.tenantId },
+        {
+          stage,
+          updatedAt: now,
+          ...(terms && offered(terms)),
+        },
+      );
       await tx.insert(CaseActivity, {
         tenantId: c.tenantId,
         caseId: c.id,

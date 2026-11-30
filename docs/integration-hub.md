@@ -8,7 +8,7 @@ Every external service lending calls (core banking, credit bureau, KYC, AML, fra
 integration-hub/
   index.ts                     public surface: clients, result types, ProviderUnavailable, conformance suites
   integration-hub.module.ts    one spread per category in `providers`, one entry in `exports`
-  provider-mode.ts             resolveMode(envVar), timeoutMs(envVar)
+  provider-mode.ts             resolveMode(envVar), configuredMode(category), timeoutMs(envVar)
   provider-unavailable.ts      ProviderUnavailable, withTimeout
   simulated/personas.ts        synthetic personas shared by every simulator, one block per category
   simulated/simulate.ts        simulate(behaviour, category, malformed): a persona block's delay and failure mode
@@ -26,7 +26,7 @@ integration-hub/
 2. **Personas.** Add an optional block for the category to `Persona` in `simulated/personas.ts`, and fill it on the personas that need it (delay, `fail: 'outage' | 'timeout' | 'malformed'`, or a result). Use synthetic `SYN-…` refs and invented labels only (PRD 9.5).
 3. **Simulator.** Read the persona block, through `simulate()` when it is a `Behaviour<R>`. An unknown ref gets the category's neutral answer (a bureau gives a no-hit; KYC a pass, AML a clear, fraud a low risk). Label every result `simulated`.
 4. **Guard.** Wrap the provider so every call goes through `withTimeout(() => inner.<method>(…), ms, '<category>')` and the contract check. A timeout, a thrown error or an off-contract reply becomes `ProviderUnavailable(category, reason)`, which callers catch to fall back (for example, refer to a human) (`LND-IH-003`). Never inject an unguarded provider. A caller error is not an outage: `esignature/` lets `EnvelopeNotFound` through its guard instead of turning it into `ProviderUnavailable`.
-5. **Provider array.** A factory that calls `resolveMode('<CATEGORY>_MODE')` and `timeoutMs('<CATEGORY>_TIMEOUT_MS')`, throws `no <mode> <label> provider yet` for a mode it has no provider for, and returns the guarded provider. Add both env vars to `apps/api/.env.example`.
+5. **Provider array.** A factory that calls `resolveMode('<CATEGORY>_MODE')` and `timeoutMs('<CATEGORY>_TIMEOUT_MS')`, throws `no <mode> <label> provider yet` for a mode it has no provider for, and returns the guarded provider. Add both env vars to `apps/api/.env.example`. The env var must be the category in upper snake case, because `configuredMode(category)` derives it to label an unavailable check with its mode (`LND-IH-008`).
 6. **Module.** Add `...<category>Providers` to `providers` and the client class to `exports` in `integration-hub.module.ts`. Export the public names from `index.ts`.
 7. **Conformance.** A function that takes a client, the subjects it answers for each case, and the expected mode, and returns the failures (`LND-IH-009`). It must not rely on failure personas, because sandbox and live providers have none. Every provider must pass it before it is enabled; today that gate is CI. Run it on the raw provider to see each contract break by field (behind the guard they collapse into one `malformed` failure), and once on the injected client to prove the wiring.
 8. **Tests.** `apps/api/test/integration-hub-<category>.e2e-spec.ts`, one test per Scenario, against the booted `AppModule`. Include the mode refusals and a deliberately broken provider fixture that the conformance suite fails.

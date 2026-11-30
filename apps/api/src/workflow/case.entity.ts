@@ -35,6 +35,10 @@ const STAGE_LIST = CASE_STAGES.map((s) => `'${s}'`).join(',');
 @Index('IDX_cases_tenant_submitted', ['tenantId', 'submittedAt'])
 @Check('CHK_cases_channel', `channel IN ('mobile','web','branch','email_file')`)
 @Check('CHK_cases_stage', `stage IN (${STAGE_LIST})`)
+@Check(
+  'CHK_cases_offered_terms',
+  `(offered_amount IS NULL) = (offered_tenor_months IS NULL) AND (offered_tenor_months IS NULL OR offered_tenor_months >= 1)`,
+)
 export class Case {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -59,6 +63,19 @@ export class Case {
 
   @Column({ name: 'tenor_months', type: 'int' })
   tenorMonths!: number;
+
+  @Column({
+    name: 'offered_amount',
+    type: 'numeric',
+    precision: 18,
+    scale: 2,
+    nullable: true,
+    transformer: numericTransformer,
+  })
+  offeredAmount!: Decimal | null;
+
+  @Column({ name: 'offered_tenor_months', type: 'int', nullable: true })
+  offeredTenorMonths!: number | null;
 
   @Column({ type: 'text' })
   channel!: CaseChannel;

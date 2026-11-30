@@ -77,3 +77,4 @@ export {
   type StatementAnalysisSubjects,
 } from './statement-analysis/statement-analysis.conformance';
 export { ProviderUnavailable, type UnavailableReason } from './provider-unavailable';
+export { configuredMode } from './provider-mode';

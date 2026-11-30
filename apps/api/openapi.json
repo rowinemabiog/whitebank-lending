@@ -2640,7 +2640,20 @@
           },
           "tenorMonths": {
             "type": "integer",
-            "example": 24
+            "example": 24,
+            "description": "Requested tenor"
+          },
+          "offeredAmount": {
+            "type": "string",
+            "nullable": true,
+            "example": "120000.00",
+            "description": "Offered amount, a decimal string; null until an offer exists"
+          },
+          "offeredTenorMonths": {
+            "type": "integer",
+            "nullable": true,
+            "example": 36,
+            "description": "Offered tenor; null until an offer exists"
           },
           "channel": {
             "type": "string",
@@ -2685,6 +2698,8 @@
           "productName",
           "amount",
           "tenorMonths",
+          "offeredAmount",
+          "offeredTenorMonths",
           "channel",
           "stage",
           "submittedAt",
@@ -2973,7 +2988,7 @@
               "live"
             ],
             "nullable": true,
-            "description": "Null when the provider was unavailable; anything but live is not real data"
+            "description": "The configured mode, also when the provider was unavailable; null for an unavailable check decided before modes were kept. Anything but live is not real data"
           },
           "result": {
             "type": "string",
@@ -3283,7 +3298,20 @@
           },
           "tenorMonths": {
             "type": "integer",
-            "example": 24
+            "example": 24,
+            "description": "Requested tenor"
+          },
+          "offeredAmount": {
+            "type": "string",
+            "nullable": true,
+            "example": "120000.00",
+            "description": "Offered amount, a decimal string; null until an offer exists"
+          },
+          "offeredTenorMonths": {
+            "type": "integer",
+            "nullable": true,
+            "example": 36,
+            "description": "Offered tenor; null until an offer exists"
           },
           "channel": {
             "type": "string",
@@ -3385,6 +3413,8 @@
           "productName",
           "amount",
           "tenorMonths",
+          "offeredAmount",
+          "offeredTenorMonths",
           "channel",
           "stage",
           "submittedAt",
@@ -3582,7 +3612,20 @@
           },
           "tenorMonths": {
             "type": "integer",
-            "example": 24
+            "example": 24,
+            "description": "Requested tenor"
+          },
+          "offeredAmount": {
+            "type": "string",
+            "nullable": true,
+            "example": "120000.00",
+            "description": "Offered amount, a decimal string; null until an offer exists"
+          },
+          "offeredTenorMonths": {
+            "type": "integer",
+            "nullable": true,
+            "example": 36,
+            "description": "Offered tenor; null until an offer exists"
           },
           "channel": {
             "type": "string",
@@ -3641,6 +3684,8 @@
           "productName",
           "amount",
           "tenorMonths",
+          "offeredAmount",
+          "offeredTenorMonths",
           "channel",
           "stage",
           "submittedAt",

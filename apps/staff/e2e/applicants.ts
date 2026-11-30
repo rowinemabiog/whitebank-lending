@@ -209,3 +209,22 @@ export async function recommendedApplicant(
   expect(recommended.status()).toBe(201);
   return r.name;
 }
+
+export async function counterOfferedApplicant(request: APIRequestContext): Promise<string> {
+  const name = await recommendedApplicant(request);
+  const session = await request.post(`${apiUrl}/v1/auth/sessions`, {
+    data: { username: 'approver' },
+  });
+  const approver = { Authorization: `Bearer ${(await session.json()).token}` };
+  const cases = (await (await request.get(`${apiUrl}/v1/cases`, { headers: approver })).json()) as {
+    id: string;
+    displayName: string;
+  }[];
+  const c = cases.find((x) => x.displayName === name)!;
+  const approved = await request.post(`${apiUrl}/v1/cases/${c.id}/approval`, {
+    headers: approver,
+    data: { action: 'approve' },
+  });
+  expect(approved.status()).toBe(201);
+  return name;
+}

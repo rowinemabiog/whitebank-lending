@@ -271,7 +271,7 @@ describe('workflow-case-view', () => {
     expect(res.body.decision.checks).toEqual(
       CATEGORIES.map((category) => ({
         category,
-        providerMode: null,
+        providerMode: 'simulated',
         result: null,
         unavailableReason: 'outage',
       })),

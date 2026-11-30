@@ -5,6 +5,7 @@ import { EventBus, type DomainEvent, type LoanTerms } from '../common/events';
 import { Decimal, formatMoney } from '../common/money';
 import {
   AmlClient,
+  configuredMode,
   CreditBureauClient,
   FraudClient,
   IncomeVerificationClient,
@@ -109,7 +110,11 @@ export class DecisionPipeline implements OnModuleInit, BeforeApplicationShutdown
       }
       if (!(s.reason instanceof ProviderUnavailable)) throw s.reason;
       unavailable.push({ category, reason: s.reason.reason });
-      checks[category] = { status: 'unavailable', reason: s.reason.reason };
+      checks[category] = {
+        status: 'unavailable',
+        reason: s.reason.reason,
+        providerMode: configuredMode(category),
+      };
       return null;
     };
     const report = ok(settled[0], 'credit-bureau');

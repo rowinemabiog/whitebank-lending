@@ -309,8 +309,8 @@ async function seedCase(
 ) {
   const [row] = (await tx.query(
     `INSERT INTO "cases" ("tenant_id", "application_id", "display_name", "product_code", "product_version",
-       "amount", "tenor_months", "channel", "stage", "submitted_at")
-     VALUES ($1, $2, $3, 'PL', 1, $4, $5, $6, $7, $8)
+       "amount", "tenor_months", "channel", "stage", "submitted_at", "offered_amount", "offered_tenor_months")
+     VALUES ($1, $2, $3, 'PL', 1, $4, $5, $6, $7, $8, $9, $10)
      ON CONFLICT ("tenant_id", "application_id") DO NOTHING RETURNING "id"`,
     [
       PHASE1_TENANT,
@@ -321,6 +321,7 @@ async function seedCase(
       channel,
       stages.at(-1),
       submittedAt,
+      ...((stages as readonly string[]).includes('offer') ? [amount, tenor] : [null, null]),
     ],
   )) as { id: string }[];
   if (!row) return;
