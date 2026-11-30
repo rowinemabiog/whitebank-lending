@@ -115,7 +115,7 @@ const LANDING: Record<Role, string> = {
   opssup: 'booking',
   collections: 'collector',
   risk: 'dash-decision',
-  compliance: 'audit',
+  compliance: 'aml',
   admin: 'products',
 };
 

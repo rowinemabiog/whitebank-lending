@@ -41,14 +41,14 @@ After sign-in, and when opening the staff app's root, a staff user SHALL land on
 - loan operations and its supervisor: Booking;
 - collections: Collector queue;
 - credit risk manager: Decisioning dashboard;
-- compliance: Audit log;
+- compliance: AML escalations;
 - tenant administrator: Products.
 
 #### Scenario: Each role lands on its landing page
 
 - **GIVEN** the nine seeded personas
 - **WHEN** each signs in
-- **THEN** `branch` and `officer` land on All applications, `approver` on Approvals, `ops` and `opssup` on Booking, `collections` on Collector queue, `risk` on Decisioning dashboard, `compliance` on Audit log and `admin` on Products
+- **THEN** `branch` and `officer` land on All applications, `approver` on Approvals, `ops` and `opssup` on Booking, `collections` on Collector queue, `risk` on Decisioning dashboard, `compliance` on AML escalations and `admin` on Products
 
 #### Scenario: Opening the root goes to the landing page
 
