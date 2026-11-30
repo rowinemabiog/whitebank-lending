@@ -57,8 +57,8 @@ export class AmlEscalationDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    example: 'compliance',
-    description: "Reviewer's username; null while open",
+    example: 'Diane Yu',
+    description: "Reviewer's display name; null while open",
   })
   reviewedBy!: string | null;
 

@@ -366,7 +366,7 @@ async function seedEscalation(
   await tx.query(
     `INSERT INTO "aml_escalations" ("tenant_id", "application_id", "screening_result_id", "display_name",
        "list_type", "matches", "status", "opened_at", "reviewed_by_user_id", "reviewed_by", "reviewed_at")
-     SELECT $1, $2, $3, $4, 'sanctions', $5, $6, $7, u."id", u."username", $8
+     SELECT $1, $2, $3, $4, 'sanctions', $5, $6, $7, u."id", u."display_name", $8
      FROM (SELECT 1) one LEFT JOIN "staff_users" u
        ON $8::timestamptz IS NOT NULL AND u."tenant_id" = $1 AND u."username" = 'compliance'
      ON CONFLICT ("tenant_id", "screening_result_id") DO UPDATE SET "status" = EXCLUDED."status",

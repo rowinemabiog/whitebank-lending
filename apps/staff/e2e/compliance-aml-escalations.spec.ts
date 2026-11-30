@@ -19,7 +19,7 @@ test('AML escalations shows open and exported escalations', async ({ page }) => 
     await expect(six).toContainText(text);
   await expect(six.getByRole('button', EXPORT)).toBeVisible();
   const seven = row(page, 'Synthetic Applicant Seven');
-  for (const text of ['Exported to AML system (simulated)', 'compliance'])
+  for (const text of ['Exported to AML system (simulated)', 'Diane Yu'])
     await expect(seven).toContainText(text);
   await expect(seven.getByRole('button', EXPORT)).toHaveCount(0);
 });
@@ -29,6 +29,7 @@ test('Compliance marks an escalation reviewed and exported', async ({ page }) =>
   const six = row(page, 'Synthetic Applicant Six');
   await six.getByRole('button', EXPORT).click();
   await expect(six).toContainText('Exported to AML system (simulated)');
-  await expect(six).toContainText('compliance');
+  await expect(six).toContainText('Diane Yu');
+  await expect(six.locator('small')).toHaveText(/\d/);
   await expect(six.getByRole('button', EXPORT)).toHaveCount(0);
 });
