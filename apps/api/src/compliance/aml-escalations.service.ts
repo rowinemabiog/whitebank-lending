@@ -67,7 +67,7 @@ export class AmlEscalationsService implements OnModuleInit, BeforeApplicationShu
       {
         status: 'exported',
         reviewedByUserId: staff.userId,
-        reviewedBy: staff.username,
+        reviewedBy: staff.displayName,
         reviewedAt: () => 'now()',
       },
     );

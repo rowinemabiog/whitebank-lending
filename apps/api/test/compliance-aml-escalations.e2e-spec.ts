@@ -73,15 +73,16 @@ describe('compliance-aml-escalations', () => {
 
   const complianceOf = async (tenantId: string) => {
     const username = `u-${randomUUID()}`;
+    const displayName = `Synthetic user ${username}`;
     await db.getRepository(StaffUser).insert({
       tenantId,
       username,
-      displayName: 'Synthetic user',
+      displayName,
       title: 'Compliance',
       unit: 'Synthetic compliance',
       roles: ['compliance'],
     });
-    return { username, token: await signIn(username) };
+    return { displayName, token: await signIn(username) };
   };
 
   const list = (token?: string) => {
@@ -216,7 +217,7 @@ describe('compliance-aml-escalations', () => {
     expect(six).toBeGreaterThanOrEqual(0);
     expect(seven).toBeGreaterThan(six);
     expect(body[six]).toMatchObject({ status: 'open', reviewedBy: null, reviewedAt: null });
-    expect(body[seven]).toMatchObject({ status: 'exported', reviewedBy: 'compliance' });
+    expect(body[seven]).toMatchObject({ status: 'exported', reviewedBy: 'Diane Yu' });
     expect(body[seven].reviewedAt).toEqual(expect.any(String));
   });
 
@@ -234,14 +235,14 @@ describe('compliance-aml-escalations', () => {
 
   it('Review records status, reviewer and time', async () => {
     const tenantId = newTenant();
-    const { username, token } = await complianceOf(tenantId);
+    const { displayName, token } = await complianceOf(tenantId);
     const escalation = await openEscalation(tenantId, token);
     const before = Date.now();
 
     const res = await post(review(escalation.id), token);
     expect(res.status).toBe(200);
     const body = res.body as EscalationBody;
-    expect(body).toMatchObject({ id: escalation.id, status: 'exported', reviewedBy: username });
+    expect(body).toMatchObject({ id: escalation.id, status: 'exported', reviewedBy: displayName });
     // Postgres now() and the test clock can differ by a little; allow one second.
     expect(new Date(body.reviewedAt!).getTime()).toBeGreaterThanOrEqual(before - 1000);
     expect((await listed(token)).find((e) => e.id === escalation.id)).toEqual(body);
@@ -249,14 +250,14 @@ describe('compliance-aml-escalations', () => {
 
   it('Reviewing an exported escalation is refused', async () => {
     const tenantId = newTenant();
-    const { username, token } = await complianceOf(tenantId);
+    const { displayName, token } = await complianceOf(tenantId);
     const escalation = await openEscalation(tenantId, token);
     const first = (await post(review(escalation.id), token)).body as EscalationBody;
 
     expectProblem(await post(review(escalation.id), token), 409);
     expect((await listed(token)).find((e) => e.id === escalation.id)).toMatchObject({
       status: 'exported',
-      reviewedBy: username,
+      reviewedBy: displayName,
       reviewedAt: first.reviewedAt,
     });
   });
@@ -293,6 +294,10 @@ describe('compliance-aml-escalations', () => {
     expect(body.find((e) => e.displayName === SIX)).toMatchObject({
       status: 'open',
       reviewedBy: null,
+    });
+    expect(body.find((e) => e.displayName === SEVEN)).toMatchObject({
+      status: 'exported',
+      reviewedBy: 'Diane Yu',
     });
   });
 });
